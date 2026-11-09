@@ -151,10 +151,10 @@ public:
 	bool IsReloadPastUnload() const;
 
 	// Clip1 includes the chambered round; the magazine can hold GetMaxClip1() more.
-	bool HasChamberSlot() const;
-	bool IsRoundChambered() const;
-	int RoundsInMagazine() const;
-	int MagazineCapacity() const;
+	virtual bool HasChamberSlot() const;
+	virtual bool IsRoundChambered() const;
+	virtual int RoundsInMagazine() const;
+	virtual int MagazineCapacity() const;
 
 	virtual bool CanBeSelected(void) override;
 	virtual bool IsFollowingEntity() override {
@@ -307,6 +307,8 @@ protected:
 	// Only a reload cycle chambers a round after the last shot.
 	CNetworkVar(bool, m_bChamberEmpty);
 
+	bool IsReloadPhaseSystemEnabled() const;
+
 private:
 	CNetworkVar(int, m_nReloadPhase);
 	CNetworkVar(int, m_nReloadTable);
@@ -323,7 +325,6 @@ private:
 		RELOAD_REQUEST_REFUSED,		// no reload starts
 	};
 
-	bool IsReloadPhaseSystemEnabled() const;
 	ReloadRequest_t ReloadPhasesOnRequest();
 
 	void StartReloadPhases(int iTable);
