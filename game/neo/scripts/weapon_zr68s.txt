@@ -20,6 +20,8 @@ WeaponData
 	"Penetration"		"18.0"
 	"CycleTime"		"0.106060"		// time between shots
 	"ReloadReadyBeforeEnd"	"0.483"	// the reload is done at the last reload click, this long before its animation ends
+	// Chamber capacity is gameplay data; the phase timing comes from neoAssets.
+	"ChamberedRound"	"1"
 	
 	"TPMuzzleFlashScale"	"0.5"
 
