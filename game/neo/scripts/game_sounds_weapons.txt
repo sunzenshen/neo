@@ -1146,6 +1146,15 @@
 	"wave"			        "weapons/mx/mx_reload.wav"
 }
 
+"weapon_mx.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/mx/mx_reload_unload.wav"
+}
+
 "weapon_mx.reload_load"
 {
 	"channel"		"CHAN_ITEM"
