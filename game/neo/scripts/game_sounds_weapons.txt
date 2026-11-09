@@ -390,6 +390,15 @@
 	"wave"				"weapons/mpn45/mpn45_reload.wav"
 }
 
+"weapon_mpn45.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/mpn45/mpn45_reload_unload.wav"
+}
+
 "weapon_mpn45.reload_load"
 {
 	"channel"		"CHAN_ITEM"
