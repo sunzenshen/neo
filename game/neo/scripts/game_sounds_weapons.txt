@@ -714,6 +714,15 @@
 	"wave"				"weapons/m41/m41_reload.wav"
 }
 
+"weapon_m41.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/m41/m41_reload_unload.wav"
+}
+
 "weapon_m41.reload_load"
 {
 	"channel"		"CHAN_ITEM"
