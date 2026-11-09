@@ -63,6 +63,8 @@ public:
 	int		m_iBullets;
 	float	m_flCycleTime;
 	float	m_flReloadReadyBeforeEnd;
+	// A closed-bolt weapon retains a chambered round when reloading with rounds left.
+	bool	m_bChamberedRound;
 	CUtlVector<ReloadPhaseTable_t> m_reloadTables;
 	char	szViewModel2[MAX_WEAPON_STRING];		// Team 2 (NSF) wep vm
 	char	szBulletCharacter[MAX_BULLET_CHARACTER];// character used to display ammunition in current clip

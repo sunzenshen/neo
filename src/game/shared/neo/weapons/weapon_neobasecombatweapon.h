@@ -148,6 +148,13 @@ public:
 	virtual bool Reload( void ) override;
 	virtual void FinishReload(void) override;
 	virtual bool IsWeaponReloadable(void) const { return true; }
+	bool IsReloadPastUnload() const;
+
+	// Clip1 includes the chambered round; the magazine can hold GetMaxClip1() more.
+	bool HasChamberSlot() const;
+	bool IsRoundChambered() const;
+	int RoundsInMagazine() const;
+	int MagazineCapacity() const;
 
 	virtual bool CanBeSelected(void) override;
 	virtual bool IsFollowingEntity() override {
@@ -297,6 +304,8 @@ protected:
 
 	// When the reload in progress loads the magazine, 0 once it is loaded
 	CNetworkVar(float, m_flReloadReadyTime);
+	// Only a reload cycle chambers a round after the last shot.
+	CNetworkVar(bool, m_bChamberEmpty);
 
 private:
 	CNetworkVar(int, m_nReloadPhase);
@@ -307,13 +316,23 @@ private:
 	CNEOBaseCombatWeapon(const CNEOBaseCombatWeapon &other);
 	bool HasEmptyIdle();
 
+	enum ReloadRequest_t
+	{
+		RELOAD_REQUEST_DEFAULT,		// the default reload runs
+		RELOAD_REQUEST_STARTED,		// the phases started their own reload
+		RELOAD_REQUEST_REFUSED,		// no reload starts
+	};
+
 	bool IsReloadPhaseSystemEnabled() const;
+	ReloadRequest_t ReloadPhasesOnRequest();
 
 	void StartReloadPhases(int iTable);
 	void RunReloadPhases();
 	void FinishReloadPhase(ReloadPhase_t phase);
 	const char *FindResumeSequence() const;
 	bool ResumeReload();
+	bool PlayReloadSequence(const char *pszName, int iTable, ReloadGestureFit_t gestureFit);
+	bool StartPartialReload();
 	void StopReloadSoundPieces();
 	void EmitReloadSoundPiece(const char *pszSound);
 	CBaseViewModel *ReloadViewModel() const;
