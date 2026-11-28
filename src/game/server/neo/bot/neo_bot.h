@@ -486,6 +486,7 @@ public:
 private:
 	void ToggleCloak(void);
 	bool IsCloakWatched() const;
+	bool ExpectsContact() const;
 	void UpdateVisionMode(void);
 
 	CHandle<CBaseCombatWeapon> m_hDonatedWeapon;
