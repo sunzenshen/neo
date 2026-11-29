@@ -55,6 +55,7 @@ struct DeployedDetpack_t
 struct DetpackMark_t
 {
 	EHANDLE hDetpack;
+	Vector vecSeenPosition;
 	float flFirstMarkTime;
 	float flMarkTime;
 };
@@ -108,8 +109,9 @@ public:
     void AddSmokeHazard(int navAreaID, float expireTime, int teamID, bool propagatePVS = true);
     void AddNpcTurretHazard(int navAreaID, float expireTime, int teamID, bool propagatePVS = true);
     bool IsAreaNpcTurretHazard(int navAreaID, const CNEOBot *me) const;
-    float GetAreaHazardousTime(int navAreaID, const CNEOBot *me) const;
+    float GetAreaHazardousTime(int navAreaID, const CNEOBot *me, const Vector *pPosition = nullptr) const;
     bool IsAreaHazardous(int navAreaID, const CNEOBot *me) const;
+    bool IsBotInHazard(int navAreaID, const CNEOBot *me) const;
     bool IsAreaDeadlyHazard(int navAreaID, const CNEOBot *me) const;
 
     const CUtlVector<DeployedDetpack_t> &GetDeployedDetpacks();

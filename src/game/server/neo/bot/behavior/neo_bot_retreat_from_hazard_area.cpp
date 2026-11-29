@@ -112,7 +112,7 @@ ActionResult<CNEOBot> CNEOBotRetreatFromHazardArea::Update(CNEOBot *me, float in
         return Done("Can't identify my nav area!");
     }
 
-    if ( !CNEOBotPathReservations()->IsAreaHazardous(myArea->GetID(), me))
+    if ( !CNEOBotPathReservations()->IsBotInHazard(myArea->GetID(), me))
     {
         return Done("Left hazardous area");
     }
