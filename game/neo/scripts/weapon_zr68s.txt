@@ -20,9 +20,6 @@ WeaponData
 	"Penetration"		"18.0"
 	"CycleTime"		"0.106060"		// time between shots
 	"ReloadReadyBeforeEnd"	"0.483"	// the reload is done at the last reload click, this long before its animation ends
-
-	// Expect phase data from neoAssets.
-	"ReloadPhases"	{}
 	
 	"TPMuzzleFlashScale"	"0.5"
 

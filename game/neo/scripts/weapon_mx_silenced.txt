@@ -17,9 +17,6 @@ WeaponData
 	"CycleTime"			"0.106060"		// time between shots
 	"ReloadReadyBeforeEnd"	"0.427"	// the reload is done at the last reload click, this long before its animation ends
 	
-	// Expect phase data from neoAssets.
-	"ReloadPhases"	{}
-
 	"TPMuzzleFlashScale"	"0.3"
 
 	"clip_size"		"30"
