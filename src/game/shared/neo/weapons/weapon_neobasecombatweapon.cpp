@@ -685,13 +685,7 @@ void CNEOBaseCombatWeapon::EmitReloadSoundPiece(const char *pszSound)
 		return;
 	}
 
-	CSoundParameters params;
-	if (!GetParametersForSound(pszSound, params, nullptr))
-	{
-		return;
-	}
-
-	CPASAttenuationFilter filter(pOwner, params.soundlevel);
+	CPASAttenuationFilter filter(pOwner, pszSound);
 	if (IsPredicted() && CBaseEntity::GetPredictionPlayer())
 	{
 		filter.UsePredictionRules();
