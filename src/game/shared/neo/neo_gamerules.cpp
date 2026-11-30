@@ -42,7 +42,6 @@
 #include <utility>
 
 extern ConVar weaponstay;
-extern ConVar sv_neo_reload_experimental;
 #endif
 
 ConVar sv_neo_loopback_warmup_round("sv_neo_loopback_warmup_round", "0", FCVAR_REPLICATED, "Allow loopback server to do warmup rounds.", true, 0.0f, true, 1.0f);
@@ -307,7 +306,6 @@ BEGIN_NETWORK_TABLE_NOBASE( CNEORules, DT_NEORules )
 	RecvPropInt(RECVINFO(m_iForcedSkin)),
 	RecvPropInt(RECVINFO(m_iForcedWeapon)),
 	RecvPropBool(RECVINFO(m_bCyberspaceLevel)),
-	RecvPropBool(RECVINFO(m_bReloadExperimental)),
 	RecvPropString(RECVINFO(m_szNeoJinraiClantag)),
 	RecvPropString(RECVINFO(m_szNeoNSFClantag)),
 	RecvPropInt(RECVINFO(m_iGhosterTeam)),
@@ -351,7 +349,6 @@ BEGIN_NETWORK_TABLE_NOBASE( CNEORules, DT_NEORules )
 	SendPropInt(SENDINFO(m_iForcedSkin)),
 	SendPropInt(SENDINFO(m_iForcedWeapon)),
 	SendPropBool(SENDINFO(m_bCyberspaceLevel)),
-	SendPropBool(SENDINFO(m_bReloadExperimental)),
 	SendPropString(SENDINFO(m_szNeoJinraiClantag)),
 	SendPropString(SENDINFO(m_szNeoNSFClantag)),
 	SendPropInt(SENDINFO(m_iGhosterTeam), NumBitsForCount(TEAM__TOTAL), SPROP_UNSIGNED),
@@ -708,7 +705,6 @@ CNEORules::CNEORules()
 	m_iForcedSkin = -1;
 	m_iForcedWeapon = -1;
 	m_bCyberspaceLevel = false;
-	m_bReloadExperimental = false;
 
 	m_iClassLimitRecon = -1;
 	m_iClassLimitAssault = -1;
@@ -1118,12 +1114,6 @@ void CNEORules::CheckGameType()
 
 void CNEORules::CheckGameConfig()
 {
-	if (!m_bGamemodeTypeBeenInitialized)
-	{
-		// Latch after server.cfg so client prediction and the server agree for the whole map.
-		m_bReloadExperimental = sv_neo_reload_experimental.GetBool();
-	}
-
 	CheckGameType();
 
 	const auto pEntGameCfg = GetActiveGameConfig();

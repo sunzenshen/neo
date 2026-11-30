@@ -24,10 +24,10 @@ extern ConVar weaponstay;
 #include "neo_predicted_viewmodel.h"
 #else
 #include "items.h"
+#include "neo_gamerules.h"
 #endif // CLIENT_DLL
 
 #include "basecombatweapon_shared.h"
-#include "neo_gamerules.h"
 
 #include <initializer_list>
 
@@ -508,8 +508,7 @@ static constexpr float RELOAD_SOUND_LEAD = 0.02f;
 
 bool CNEOBaseCombatWeapon::IsReloadPhaseSystemEnabled() const
 {
-	const CNEORules *pRules = NEORules();
-	return pRules && pRules->IsReloadExperimental() && !GetNEOWpnData().m_reloadTables.IsEmpty();
+	return sv_neo_reload_experimental.GetBool() && !GetNEOWpnData().m_reloadTables.IsEmpty();
 }
 
 const char *CNEOBaseCombatWeapon::FindResumeSequence() const
