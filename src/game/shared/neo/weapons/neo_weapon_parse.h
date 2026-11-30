@@ -23,12 +23,6 @@ enum ReloadPhase_t
 	RELOAD_PHASE_COUNT
 };
 
-static constexpr int RELOAD_PHASE_BITS = 2;
-static_assert((1 << RELOAD_PHASE_BITS) >= RELOAD_PHASE_COUNT, "RELOAD_PHASE_BITS cannot hold every phase");
-static constexpr int RELOAD_PHASE_TABLES_MAX = 12;
-// The table index needs a sign bit for the no-table sentinel.
-static constexpr int RELOAD_PHASE_TABLE_BITS = 5;
-static_assert((1 << (RELOAD_PHASE_TABLE_BITS - 1)) >= RELOAD_PHASE_TABLES_MAX, "RELOAD_PHASE_TABLE_BITS cannot hold every table index");
 static constexpr int RELOAD_PHASE_ROWS_MAX = RELOAD_PHASE_COUNT - 1;
 static constexpr int RELOAD_SOUND_NAME_MAX = 64;
 static constexpr int RELOAD_SEQUENCE_NAME_MAX = 32;

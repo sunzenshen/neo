@@ -64,7 +64,7 @@ void CNEOWeaponInfo::ParseReloadPhases(KeyValues *pBlock)
 	m_reloadTables.Purge();
 	KeyValues *pSeq = pBlock ? pBlock->GetFirstTrueSubKey() : nullptr;
 
-	for (; pSeq && m_reloadTables.Count() < RELOAD_PHASE_TABLES_MAX; pSeq = pSeq->GetNextTrueSubKey())
+	for (; pSeq; pSeq = pSeq->GetNextTrueSubKey())
 	{
 		ReloadPhaseTable_t &table = m_reloadTables[m_reloadTables.AddToTail()];
 		V_strncpy(table.szSequence, pSeq->GetName(), sizeof(table.szSequence));
