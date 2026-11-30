@@ -1,4 +1,4 @@
-#base "weapon_mpn_s_reload_phases.txt"
+#base "weapon_mpn_reload_phases.txt"
 
 WeaponData
 {

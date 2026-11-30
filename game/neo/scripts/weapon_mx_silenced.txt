@@ -1,4 +1,4 @@
-#base "weapon_mxs_reload_phases.txt"
+#base "weapon_mx_reload_phases.txt"
 
 WeaponData
 {

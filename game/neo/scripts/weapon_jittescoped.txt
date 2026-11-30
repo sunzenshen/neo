@@ -1,4 +1,4 @@
-#base "weapon_jittes_reload_phases.txt"
+#base "weapon_jitte_reload_phases.txt"
 
 WeaponData
 {

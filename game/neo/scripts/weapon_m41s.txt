@@ -1,4 +1,4 @@
-#base "weapon_mosok41s_reload_phases.txt"
+#base "weapon_mosok41_reload_phases.txt"
 
 // M41
 
