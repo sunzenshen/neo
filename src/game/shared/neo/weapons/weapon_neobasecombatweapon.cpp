@@ -761,7 +761,7 @@ void CNEOBaseCombatWeapon::EmitReloadSoundPiece(const char *pszSound)
 	}
 
 	CSoundParameters params;
-	if (!GetParametersForSound(pszSound, params, NULL))
+	if (!GetParametersForSound(pszSound, params, nullptr))
 	{
 		return;
 	}
