@@ -34,10 +34,16 @@ CNEOWeaponInfo::CNEOWeaponInfo()
 }
 
 
-// Weapon-script names of the reload phases, by ReloadPhase_t
 static constexpr const char *RELOAD_PHASE_NAMES[RELOAD_PHASE_COUNT] = { "", "1_unload", "2_load", "3_cycle" };
-// Weapon-script keys of a phase's sound pieces: { sound name, time }
-static constexpr const char *RELOAD_SOUND_KEYS[RELOAD_SOUNDS_PER_ROW][2] = {
+
+struct ReloadSoundKeys_t
+{
+	const char *pszName;
+	const char *pszTime;
+};
+
+static constexpr ReloadSoundKeys_t RELOAD_SOUND_KEYS[RELOAD_SOUNDS_PER_ROW] =
+{
 	{ "sound_name", "sound" }, { "sound2_name", "sound2" }, { "sound3_name", "sound3" }
 };
 
@@ -53,22 +59,12 @@ static ReloadPhase_t ReloadPhaseFromName(const char *pszName)
 	return RELOAD_PHASE_NONE;
 }
 
-// "ReloadPhases" { "<sequence>" { "<phase>" { "ammo" "s" "sound" "s" "sound_name" "name" "resume" "sequence" } ... } ... }
 void CNEOWeaponInfo::ParseReloadPhases(KeyValues *pBlock)
 {
 	m_reloadTables.Purge();
-	if (!pBlock)
-	{
-		return;
-	}
+	KeyValues *pSeq = pBlock ? pBlock->GetFirstTrueSubKey() : nullptr;
 
-	if (!pBlock->GetFirstTrueSubKey())
-	{
-		Warning("%s: \"ReloadPhases\" is empty (is its neoAssets #base file missing?); reloading without phases\n", szClassName);
-		return;
-	}
-
-	for (KeyValues *pSeq = pBlock->GetFirstTrueSubKey(); pSeq && m_reloadTables.Count() < RELOAD_PHASE_TABLES_MAX; pSeq = pSeq->GetNextTrueSubKey())
+	for (; pSeq && m_reloadTables.Count() < RELOAD_PHASE_TABLES_MAX; pSeq = pSeq->GetNextTrueSubKey())
 	{
 		ReloadPhaseTable_t &table = m_reloadTables[m_reloadTables.AddToTail()];
 		V_strncpy(table.szSequence, pSeq->GetName(), sizeof(table.szSequence));
@@ -88,8 +84,8 @@ void CNEOWeaponInfo::ParseReloadPhases(KeyValues *pBlock)
 			row.flAmmo = pRow->GetFloat("ammo");
 			for (int j = 0; j < RELOAD_SOUNDS_PER_ROW; ++j)
 			{
-				row.sounds[j].flAt = pRow->GetFloat(RELOAD_SOUND_KEYS[j][1]);
-				V_strncpy(row.sounds[j].szName, pRow->GetString(RELOAD_SOUND_KEYS[j][0]), sizeof(row.sounds[j].szName));
+				row.sounds[j].flAt = pRow->GetFloat(RELOAD_SOUND_KEYS[j].pszTime);
+				V_strncpy(row.sounds[j].szName, pRow->GetString(RELOAD_SOUND_KEYS[j].pszName), sizeof(row.sounds[j].szName));
 			}
 			V_strncpy(row.szResume, pRow->GetString("resume"), sizeof(row.szResume));
 		}

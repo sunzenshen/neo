@@ -1120,8 +1120,7 @@ void CNEORules::CheckGameConfig()
 {
 	if (!m_bGamemodeTypeBeenInitialized)
 	{
-		// The server's cfg runs after the constructor, so read on the first think.
-		// Read once per map so that every weapon, and the client's prediction of it, sees one value for the whole map
+		// Latch after server.cfg so client prediction and the server agree for the whole map.
 		m_bReloadExperimental = sv_neo_reload_experimental.GetBool();
 	}
 

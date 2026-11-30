@@ -498,15 +498,15 @@ bool CNEOBaseCombatWeapon::Reload( void )
 #endif
 }
 
-// Each reload sound piece's file starts this long before its first transient
+// Lead playback so the sound's first transient lands at its phase cue.
 static constexpr float RELOAD_SOUND_LEAD = 0.02f;
 
 bool CNEOBaseCombatWeapon::IsReloadPhaseSystemEnabled() const
 {
-	return NEORules() && NEORules()->IsReloadExperimental() && !GetNEOWpnData().m_reloadTables.IsEmpty();
+	const CNEORules *pRules = NEORules();
+	return pRules && pRules->IsReloadExperimental() && !GetNEOWpnData().m_reloadTables.IsEmpty();
 }
 
-// The phases are those of the sequence the reload plays, such as reload or reloadempty
 void CNEOBaseCombatWeapon::ReloadPhasesOnReload()
 {
 	if (!IsReloadPhaseSystemEnabled())
@@ -519,7 +519,6 @@ void CNEOBaseCombatWeapon::ReloadPhasesOnReload()
 	StartReloadPhases(pVM ? GetNEOWpnData().FindReloadTable(pVM->GetSequenceName(pVM->GetSequence())) : -1);
 }
 
-// The magazine is in: the phases up to the load are done, and a switch from here leaves nothing to resume
 void CNEOBaseCombatWeapon::ReloadPhasesOnFinish()
 {
 	if (!IsReloadPhaseSystemEnabled())
@@ -530,7 +529,6 @@ void CNEOBaseCombatWeapon::ReloadPhasesOnFinish()
 	m_nReloadPhase = Max(static_cast<ReloadPhase_t>(m_nReloadPhase.Get()), RELOAD_PHASE_LOADED);
 }
 
-// A reload interrupted by a switch goes on in the draw; returns whether it resumed
 bool CNEOBaseCombatWeapon::ReloadPhasesOnDeploy()
 {
 	if (!IsReloadPhaseSystemEnabled() || m_nReloadPhase == RELOAD_PHASE_NONE)
@@ -541,7 +539,6 @@ bool CNEOBaseCombatWeapon::ReloadPhasesOnDeploy()
 	return ResumeReload();
 }
 
-// Only a phase that a sequence resumes from outlasts the switch, with the table that names the resume
 void CNEOBaseCombatWeapon::ReloadPhasesOnHolster()
 {
 	if (!IsReloadPhaseSystemEnabled())
@@ -567,8 +564,6 @@ void CNEOBaseCombatWeapon::ReloadPhasesOnBusyFrame()
 	RunReloadPhases();
 }
 
-// The viewmodel sequence that resumes the reload interrupted now, from the phase table of the playing sequence;
-// nullptr: none (resume sequences carry no activity, so they are picked by name)
 const char *CNEOBaseCombatWeapon::FindResumeSequence() const
 {
 	const ReloadPhase_t phase = static_cast<ReloadPhase_t>(m_nReloadPhase.Get());
@@ -577,7 +572,7 @@ const char *CNEOBaseCombatWeapon::FindResumeSequence() const
 		return nullptr;
 	}
 
-	// a sequence that starts after the phase is itself the resume from it, interrupted again before its first phase
+	// Reuse the same draw if it was interrupted before its first phase.
 	const ReloadPhaseTable_t &table = GetNEOWpnData().m_reloadTables[m_nReloadTable];
 	if (table.iNumRows > 0 && table.rows[0].phase > phase)
 	{
@@ -594,7 +589,6 @@ const char *CNEOBaseCombatWeapon::FindResumeSequence() const
 	return nullptr;
 }
 
-// Time the phases of a reload sequence that starts now (-1: a sequence without a table finishes none)
 void CNEOBaseCombatWeapon::StartReloadPhases(int iTable)
 {
 	m_nReloadTable = iTable;
@@ -602,7 +596,6 @@ void CNEOBaseCombatWeapon::StartReloadPhases(int iTable)
 	m_nReloadSoundsDone = 0;
 }
 
-// Finish every phase of the playing reload sequence whose time has come, and play its sound pieces
 void CNEOBaseCombatWeapon::RunReloadPhases()
 {
 	if (!m_bInReload || m_nReloadTable < 0)
@@ -613,7 +606,7 @@ void CNEOBaseCombatWeapon::RunReloadPhases()
 	const ReloadPhaseTable_t &table = GetNEOWpnData().m_reloadTables[m_nReloadTable];
 	const float flElapsed = gpGlobals->curtime - m_flReloadStart;
 
-	// Sound pieces play on their own times, before or after their phase's ammo time
+	// Sound cues can fall on either side of the ammo change.
 	for (int i = 0; i < table.iNumRows; ++i)
 	{
 		for (int j = 0; j < RELOAD_SOUNDS_PER_ROW; ++j)
@@ -647,24 +640,20 @@ void CNEOBaseCombatWeapon::RunReloadPhases()
 
 void CNEOBaseCombatWeapon::FinishReloadPhase(ReloadPhase_t phase)
 {
-	// The unload takes no rounds: they are lost only if a switch interrupts the reload after it (ResumeReload),
-	// so an uninterrupted reload shows the same clip as without phases
 	if (phase == RELOAD_PHASE_LOADED)
 	{
-		// the magazine loads now, as at a reload's ready time (ItemBusyFrame)
 		m_flReloadReadyTime = gpGlobals->curtime;
 	}
 
 	m_nReloadPhase = phase;
 }
 
-// Resume, in the draw, a reload interrupted by a switch. A model without the resume sequence keeps the old magazine,
-// as a cancelled reload does; returns whether the reload resumed
 bool CNEOBaseCombatWeapon::ResumeReload()
 {
 	const char *pszName = FindResumeSequence();
 	const int iTable = pszName ? GetNEOWpnData().FindReloadTable(pszName) : -1;
-	const int iSequence = (iTable >= 0) ? LookupReloadSequence(pszName) : -1;
+	CBaseViewModel *pVM = iTable >= 0 ? ReloadViewModel() : nullptr;
+	const int iSequence = pVM ? pVM->LookupSequence(pszName) : -1;
 	if (iSequence < 0)
 	{
 		m_nReloadPhase = RELOAD_PHASE_NONE;
@@ -672,10 +661,10 @@ bool CNEOBaseCombatWeapon::ResumeReload()
 		return false;
 	}
 
-	// the old magazine and its rounds are gone, as when a reload loads at its ready time
+	// Defer discarding the magazine until a resume sequence is available.
 	m_iClip1 = 0;
 
-	// The weapon entity draws its world model in third person, which has none of the viewmodel's sequences
+	// Third person uses a world model that may lack the resume sequence.
 	const int iOwnSequence = LookupSequence(pszName);
 	if (iOwnSequence >= 0)
 	{
@@ -685,37 +674,27 @@ bool CNEOBaseCombatWeapon::ResumeReload()
 
 	ToHL2MPPlayer(GetOwner())->DoAnimationEvent(PLAYERANIMEVENT_RELOAD, CHL2MPPlayerAnimState::RELOAD_EVENT_RESUMED);
 
-	const float flDuration = ReloadViewModel()->SequenceDuration(iSequence);
+	const float flDuration = pVM->SequenceDuration(iSequence);
 
 	const float flEnd = gpGlobals->curtime + flDuration;
 	GetOwner()->SetNextAttack(flEnd);
 	m_flNextPrimaryAttack = m_flNextSecondaryAttack = flEnd;
 	SetWeaponIdleTime(flEnd);
 
-	// the load phase loads the magazine
 	m_flReloadReadyTime = 0.0f;
 	StartReloadPhases(iTable);
 	m_bInReload = true;
 	return true;
 }
 
-// Reload sequences are looked up on the owner's viewmodel, the entity that plays them. The weapon entity's model is not
-// always that viewmodel on the client: CalcOverrideModelIndex gives it the world model whenever the local player does
-// not draw its viewmodel
+// The client can attach a world model to the weapon entity.
 CBaseViewModel *CNEOBaseCombatWeapon::ReloadViewModel() const
 {
 	CBasePlayer *pOwner = ToBasePlayer(GetOwner());
 	return pOwner ? pOwner->GetViewModel(m_nViewModelIndex) : nullptr;
 }
 
-int CNEOBaseCombatWeapon::LookupReloadSequence(const char *pszName) const
-{
-	CBaseViewModel *pVM = ReloadViewModel();
-	return pVM ? pVM->LookupSequence(pszName) : -1;
-}
-
-// Sound pieces play on their own channel entries, so a switch or a drop stops them by name,
-// as the player stops the single reload sound
+// Each sound piece has a separate entry from the standard reload sound.
 void CNEOBaseCombatWeapon::StopReloadSoundPieces()
 {
 	CBaseCombatCharacter *pOwner = GetOwner();
@@ -738,7 +717,6 @@ void CNEOBaseCombatWeapon::StopReloadSoundPieces()
 	}
 }
 
-// A dropped weapon cancels its reload: the next owner does not resume it
 void CNEOBaseCombatWeapon::StopReloadOnDrop()
 {
 	if (!IsReloadPhaseSystemEnabled())
@@ -751,7 +729,6 @@ void CNEOBaseCombatWeapon::StopReloadOnDrop()
 	m_nReloadTable = -1;
 }
 
-// Play a reload sound piece from the owner, as WeaponSound does: predicted for the owner, from the server for the rest
 void CNEOBaseCombatWeapon::EmitReloadSoundPiece(const char *pszSound)
 {
 	CBaseCombatCharacter *pOwner = GetOwner();

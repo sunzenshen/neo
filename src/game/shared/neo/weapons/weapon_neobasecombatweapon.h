@@ -147,6 +147,7 @@ public:
 	virtual bool Reload( void ) override;
 	virtual void FinishReload(void) override;
 	virtual bool IsWeaponReloadable(void) const { return true; }
+	void StopReloadOnDrop();
 
 	virtual bool CanBeSelected(void) override;
 	virtual bool IsFollowingEntity() override {
@@ -298,27 +299,15 @@ protected:
 	CNetworkVar(float, m_flReloadReadyTime);
 
 private:
+	CNetworkVar(int, m_nReloadPhase);
+	CNetworkVar(int, m_nReloadTable);
+	CNetworkVar(float, m_flReloadStart);
+	CNetworkVar(int, m_nReloadSoundsDone);
+
 	CNEOBaseCombatWeapon(const CNEOBaseCombatWeapon &other);
 	bool HasEmptyIdle();
 
-	// Reload phases (sv_neo_reload_experimental, weapons whose script has a ReloadPhases block).
-	// Each hook checks IsReloadPhaseSystemEnabled itself, so with the flag off a hook call does nothing
-public:
-	void StopReloadOnDrop();
-
-protected:
 	bool IsReloadPhaseSystemEnabled() const;
-
-	// the last phase finished, kept across a switch
-	CNetworkVar(int, m_nReloadPhase);
-	// the phase table of the reload sequence started last, -1 none
-	CNetworkVar(int, m_nReloadTable);
-	// when the reload sequence started; phase times are offsets from it
-	CNetworkVar(float, m_flReloadStart);
-	// the sound pieces of the playing sequence already started, one bit per piece
-	CNetworkVar(int, m_nReloadSoundsDone);
-
-private:
 	void ReloadPhasesOnReload();
 	void ReloadPhasesOnFinish();
 	bool ReloadPhasesOnDeploy();
@@ -333,7 +322,6 @@ private:
 	void StopReloadSoundPieces();
 	void EmitReloadSoundPiece(const char *pszSound);
 	CBaseViewModel *ReloadViewModel() const;
-	int LookupReloadSequence(const char *pszName) const;
 };
 
 #endif // WEAPON_NEO_BASECOMBATWEAPON_SHARED_H
