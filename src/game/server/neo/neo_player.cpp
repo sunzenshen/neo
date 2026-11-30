@@ -107,6 +107,8 @@ DEFINE_FIELD(m_bShowTestMessage, FIELD_BOOLEAN),
 DEFINE_FIELD(m_bInAim, FIELD_BOOLEAN),
 
 DEFINE_FIELD(m_flCamoAuxLastTime, FIELD_TIME),
+DEFINE_FIELD(m_vecSpawnOrigin, FIELD_POSITION_VECTOR),
+DEFINE_FIELD(m_bLeftSpawnArea, FIELD_BOOLEAN),
 DEFINE_FIELD(m_flVisionLastTime, FIELD_TIME),
 DEFINE_FIELD(m_flJumpLastTime, FIELD_TIME),
 DEFINE_FIELD(m_flNextPingTime, FIELD_TIME),
@@ -146,6 +148,7 @@ extern ConVar sv_stickysprint;
 extern ConVar sv_neo_dev_loadout;
 extern ConVar neo_bot_difficulty;
 extern ConVar sv_neo_ctg_ghost_beacons_when_inactive;
+extern ConVar sv_neo_time_alive_until_cant_change_loadout;
 
 ConVar sv_neo_can_change_classes_anytime("sv_neo_can_change_classes_anytime", "0", FCVAR_CHEAT | FCVAR_REPLICATED, "Can players change classes at any moment, even mid-round?",
 	true, 0.0f, true, 1.0f);
@@ -567,6 +570,8 @@ CNEO_Player::CNEO_Player()
 	m_bShowTestMessage = false;
 	V_memset(m_pszTestMessage.GetForModify(), 0, sizeof(m_pszTestMessage));
 
+	m_vecSpawnOrigin = vec3_origin;
+	m_bLeftSpawnArea = false;
 	m_flCamoAuxLastTime = 0;
 	m_flVisionLastTime = 0;
 	m_botThermOpticCamoDisruptedTimer.Invalidate();
@@ -692,6 +697,8 @@ void CNEO_Player::Spawn(void)
 
 	BaseClass::Spawn();
 	FixupOnGroundFlag();
+	m_vecSpawnOrigin = GetAbsOrigin();
+	m_bLeftSpawnArea = false;
 
 	SetMaxHealth(MAX_HEALTH_FOR_CLASS[m_iNeoClass]);
 	SetHealth(GetMaxHealth());
@@ -1641,6 +1648,14 @@ float CNEO_Player::GetCloakNoticeRate(CNEO_Player* target, bool& seenAtOnce) con
 void CNEO_Player::PostThink(void)
 {
 	BaseClass::PostThink();
+
+	const NeoRoundStatus status = NEORules()->GetRoundStatus();
+	if (!m_bLeftSpawnArea && IsAlive() && !IsObserver() && !m_bIneligibleForLoadoutPick &&
+		status != NeoRoundStatus::Idle && status != NeoRoundStatus::Warmup && status != NeoRoundStatus::Countdown &&
+		!m_aliveTimer.IsGreaterThen(sv_neo_time_alive_until_cant_change_loadout.GetFloat()) && IsFarFromSpawnForLoadout())
+	{
+		m_bLeftSpawnArea = true;
+	}
 
 	if (!IsAlive())
 	{
@@ -3529,13 +3544,23 @@ void CNEO_Player::GiveDefaultItems(void)
 
 ConVar sv_neo_time_alive_until_cant_change_loadout("sv_neo_time_alive_until_cant_change_loadout", "25.0", FCVAR_CHEAT | FCVAR_REPLICATED, "How long after spawning changing loadouts is disabled ",
 	true, 0.0f, false, 1.0f);
+ConVar sv_neo_dist_from_spawn_until_cant_change_loadout("sv_neo_dist_from_spawn_until_cant_change_loadout", "1024.0", FCVAR_CHEAT, "How far from the spawn point, in horizontal units, changing loadouts is disabled",
+	true, 0.0f, false, 1.0f);
+
+// Horizontal only: spawn areas are flat, and a lane is a horizontal move away from them
+bool CNEO_Player::IsFarFromSpawnForLoadout() const
+{
+	const float flMaxDist = sv_neo_dist_from_spawn_until_cant_change_loadout.GetFloat();
+	return GetAbsOrigin().AsVector2D().DistToSqr(m_vecSpawnOrigin.AsVector2D()) > Square(flMaxDist);
+}
 
 void CNEO_Player::GiveLoadoutWeapon(void)
 {
 	const NeoRoundStatus status = NEORules()->GetRoundStatus();
 	if (!(status == NeoRoundStatus::Idle || status == NeoRoundStatus::Warmup || status == NeoRoundStatus::Countdown) &&
 		(IsObserver() || IsDead() || m_bIneligibleForLoadoutPick
-		 || m_aliveTimer.IsGreaterThen(sv_neo_time_alive_until_cant_change_loadout.GetFloat())))
+		 || m_aliveTimer.IsGreaterThen(sv_neo_time_alive_until_cant_change_loadout.GetFloat())
+		 || m_bLeftSpawnArea || IsFarFromSpawnForLoadout()))
 	{
 		return;
 	}
@@ -4338,6 +4363,8 @@ void CNEO_Player::SpectatorTakeoverPlayerPreThink()
 			m_bIneligibleForLoadoutPick = sv_neo_spec_replace_player_loadout_enable.GetBool() ?
 				pPlayerTakeoverTarget->m_bIneligibleForLoadoutPick
 				: true;
+			m_vecSpawnOrigin = pPlayerTakeoverTarget->m_vecSpawnOrigin;
+			m_bLeftSpawnArea = pPlayerTakeoverTarget->m_bLeftSpawnArea;
 
 			// Teleport the takeover target's location and velocity.
 			SetAbsOrigin(pPlayerTakeoverTarget->GetAbsOrigin());
