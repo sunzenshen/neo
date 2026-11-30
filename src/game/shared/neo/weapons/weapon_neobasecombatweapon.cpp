@@ -665,16 +665,13 @@ void CNEOBaseCombatWeapon::StopReloadSoundPieces()
 	}
 }
 
-void CNEOBaseCombatWeapon::StopReloadOnDrop()
+void CNEOBaseCombatWeapon::Drop(const Vector &vecVelocity)
 {
-	if (!IsReloadPhaseSystemEnabled())
-	{
-		return;
-	}
-
 	StopReloadSoundPieces();
 	m_nReloadPhase = RELOAD_PHASE_NONE;
 	m_nReloadTable = -1;
+
+	BaseClass::Drop(vecVelocity);
 }
 
 void CNEOBaseCombatWeapon::EmitReloadSoundPiece(const char *pszSound)

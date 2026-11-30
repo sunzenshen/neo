@@ -142,12 +142,12 @@ public:
 #endif // CLIENT_DLL
 
 	virtual void Equip(CBaseCombatCharacter* pOwner) override;
+	virtual void Drop(const Vector &vecVelocity) override;
 	virtual	void CheckReload(void) override;
 
 	virtual bool Reload( void ) override;
 	virtual void FinishReload(void) override;
 	virtual bool IsWeaponReloadable(void) const { return true; }
-	void StopReloadOnDrop();
 
 	virtual bool CanBeSelected(void) override;
 	virtual bool IsFollowingEntity() override {
