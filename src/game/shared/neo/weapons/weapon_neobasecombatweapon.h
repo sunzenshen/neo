@@ -308,11 +308,6 @@ private:
 	bool HasEmptyIdle();
 
 	bool IsReloadPhaseSystemEnabled() const;
-	void ReloadPhasesOnReload();
-	void ReloadPhasesOnFinish();
-	bool ReloadPhasesOnDeploy();
-	void ReloadPhasesOnHolster();
-	void ReloadPhasesOnBusyFrame();
 
 	void StartReloadPhases(int iTable);
 	void RunReloadPhases();
