@@ -567,7 +567,7 @@ void CNEOBaseCombatWeapon::ReloadPhasesOnBusyFrame()
 const char *CNEOBaseCombatWeapon::FindResumeSequence() const
 {
 	const ReloadPhase_t phase = static_cast<ReloadPhase_t>(m_nReloadPhase.Get());
-	if (phase == RELOAD_PHASE_NONE || m_nReloadTable < 0)
+	if (phase == RELOAD_PHASE_NONE || !GetNEOWpnData().m_reloadTables.IsValidIndex(m_nReloadTable))
 	{
 		return nullptr;
 	}
@@ -598,7 +598,7 @@ void CNEOBaseCombatWeapon::StartReloadPhases(int iTable)
 
 void CNEOBaseCombatWeapon::RunReloadPhases()
 {
-	if (!m_bInReload || m_nReloadTable < 0)
+	if (!m_bInReload || !GetNEOWpnData().m_reloadTables.IsValidIndex(m_nReloadTable))
 	{
 		return;
 	}
@@ -698,7 +698,7 @@ CBaseViewModel *CNEOBaseCombatWeapon::ReloadViewModel() const
 void CNEOBaseCombatWeapon::StopReloadSoundPieces()
 {
 	CBaseCombatCharacter *pOwner = GetOwner();
-	if (!pOwner || m_nReloadTable < 0)
+	if (!pOwner || !GetNEOWpnData().m_reloadTables.IsValidIndex(m_nReloadTable))
 	{
 		return;
 	}
