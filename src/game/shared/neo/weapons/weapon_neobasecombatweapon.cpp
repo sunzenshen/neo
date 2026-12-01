@@ -100,7 +100,7 @@ END_DATADESC()
 ConVar sv_neo_accuracy_penalty_scale("sv_neo_accuracy_penalty_scale", "1.0", FCVAR_REPLICATED, "Scales the accuracy penalty per shot.", true, 0.0f, true, 2.0f);
 ConVar sv_neo_dynamic_viewkick("sv_neo_dynamic_viewkick", "0", FCVAR_REPLICATED, "Enables view kick scaling based on current inaccuracy.", true, 0.0f, true, 1.0f);
 ConVar sv_neo_reload_experimental("sv_neo_reload_experimental", "0", FCVAR_REPLICATED,
-	"Enables reload mechanic experiments.",
+	"Enables reload mechanic experiments. Set before the map starts.",
 	true, 0.0f, true, 1.0f);
 
 const char *GetWeaponByLoadoutId(int id)
@@ -634,14 +634,14 @@ bool CNEOBaseCombatWeapon::ResumeReload()
 	return true;
 }
 
-// The client can attach a world model to the weapon entity.
+// The client can attach a world model to the weapon entity, so read the owner's view model, not this entity's.
 CBaseViewModel *CNEOBaseCombatWeapon::ReloadViewModel() const
 {
 	CBasePlayer *pOwner = ToBasePlayer(GetOwner());
 	return pOwner ? pOwner->GetViewModel(m_nViewModelIndex) : nullptr;
 }
 
-// Each sound piece has a separate entry from the standard reload sound.
+// Each sound piece has a separate entry from the standard reload sound, so stopping that sound does not stop them.
 void CNEOBaseCombatWeapon::StopReloadSoundPieces()
 {
 	CBaseCombatCharacter *pOwner = GetOwner();
@@ -752,10 +752,15 @@ bool CNEOBaseCombatWeapon::Deploy(void)
 		AddEffects(EF_BONEMERGE);
 		m_bTriggerReset = true;
 
+		bool bResumed = false;
+		if (m_nReloadPhase != RELOAD_PHASE_NONE)
+		{
+			bResumed = ResumeReload();
+		}
+
 		// An empty weapon draws with its slide held back where the model has that draw,
 		// which carries no activity, so it is picked by name
 		static constexpr const char *VM_SEQ_DRAW_EMPTY = "drawempty";
-		const bool bResumed = m_nReloadPhase != RELOAD_PHASE_NONE && ResumeReload();
 		const int iDrawEmpty = (!bResumed && UsesClipsForAmmo1() && m_iClip1 <= 0) ? LookupSequence(VM_SEQ_DRAW_EMPTY) : ACTIVITY_NOT_AVAILABLE;
 		if (iDrawEmpty != ACTIVITY_NOT_AVAILABLE)
 		{
