@@ -1423,29 +1423,49 @@ void NeoSettings_Crosshair(NeoSettings *ns)
 	static constexpr int IREFDOT_COLOR_TOGGLE_ROWS = 1;
 	static constexpr int IREFDOT_COLOR_ROWS = 1;
 	NeoSettings::Crosshair *pCrosshair = &ns->crosshair;
-	int iMiscRows = IMISC_ROWS + IREFDOT_SLIDER_ROWS;
-	if (pCrosshair->iReferenceDot > 0)
+	int iEnableRows = IENABLE_ROWS;
+	if (pCrosshair->bEnabled)
 	{
-		iMiscRows += IREFDOT_COLOR_TOGGLE_ROWS;
-		if (pCrosshair->bReferenceDotSeparateColor)
+		iEnableRows += IREFDOT_SLIDER_ROWS;
+		if (pCrosshair->iReferenceDot > 0)
 		{
-			iMiscRows += IREFDOT_COLOR_ROWS;
+			iEnableRows += IREFDOT_COLOR_TOGGLE_ROWS;
+			if (pCrosshair->bReferenceDotSeparateColor)
+			{
+				iEnableRows += IREFDOT_COLOR_ROWS;
+			}
 		}
 	}
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
-	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * IENABLE_ROWS;
+	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * iEnableRows;
 	NeoUI::BeginSection(pCrosshair->bEnabled ? NeoUI::SECTIONFLAG_NONE : NeoUI::SECTIONFLAG_DEFAULTFOCUS);
 	{
 		NeoUI::SetPerRowLayout(2, NeoUI::ROWLAYOUT_TWOSPLIT);
 		NeoUI::RingBoxBool(L"Crosshair", &pCrosshair->bEnabled);
+		if (pCrosshair->bEnabled)
+		{
+			NeoUI::SliderInt(L"Reference dot", &pCrosshair->iReferenceDot, 0, CROSSHAIR_MAX_CENTER_DOT);
+			if (pCrosshair->iReferenceDot > 0)
+			{
+				NeoUI::RingBoxBool(L"Separate reference dot color", &pCrosshair->bReferenceDotSeparateColor);
+				if (pCrosshair->bReferenceDotSeparateColor)
+				{
+					NeoUI::ColorEdit(L"Reference dot color",
+							&pCrosshair->arReferenceDotColor[0],
+							&pCrosshair->arReferenceDotColor[1],
+							&pCrosshair->arReferenceDotColor[2],
+							&pCrosshair->arReferenceDotColor[3]);
+				}
+			}
+		}
 	}
 	NeoUI::EndSection();
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
 	if (!pCrosshair->bEnabled)
 	{
-		g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * (g_iRowsInScreen - IENABLE_ROWS);
+		g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * (g_iRowsInScreen - iEnableRows);
 		NeoUI::BeginSection();
 		NeoUI::EndSection();
 		return;
@@ -1592,7 +1612,7 @@ void NeoSettings_Crosshair(NeoSettings *ns)
 	NeoUI::EndSection();
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
-	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * (g_iRowsInScreen - IENABLE_ROWS - IVIEW_ROWS - iMiscRows - 1);
+	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * (g_iRowsInScreen - iEnableRows - IVIEW_ROWS - IMISC_ROWS - 1);
 	NeoUI::BeginSection(NeoUI::SECTIONFLAG_DEFAULTFOCUS);
 	{
 		NeoUI::SetPerRowLayout(2, NeoUI::ROWLAYOUT_TWOSPLIT);
@@ -1704,7 +1724,7 @@ void NeoSettings_Crosshair(NeoSettings *ns)
 	NeoUI::EndSection();
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
-	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * iMiscRows;
+	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * IMISC_ROWS;
 	NeoUI::BeginSection();
 	{
 		NeoUI::SetPerRowLayout(2, NeoUI::ROWLAYOUT_TWOSPLIT);
@@ -1712,19 +1732,6 @@ void NeoSettings_Crosshair(NeoSettings *ns)
 		NeoUI::RingBoxBool(L"Show other players' crosshairs", &pCrosshair->bNetworkCrosshair);
 		NeoUI::RingBoxBool(L"Inaccuracy in scope", &pCrosshair->bInaccuracyInScope);
 		NeoUI::RingBoxBool(L"Friendly Fire warning", &pCrosshair->bFriendlyFireWarning);
-		NeoUI::SliderInt(L"Reference dot", &pCrosshair->iReferenceDot, 0, CROSSHAIR_MAX_CENTER_DOT);
-		if (pCrosshair->iReferenceDot > 0)
-		{
-			NeoUI::RingBoxBool(L"Separate reference dot color", &pCrosshair->bReferenceDotSeparateColor);
-			if (pCrosshair->bReferenceDotSeparateColor)
-			{
-				NeoUI::ColorEdit(L"Reference dot color",
-						&pCrosshair->arReferenceDotColor[0],
-						&pCrosshair->arReferenceDotColor[1],
-						&pCrosshair->arReferenceDotColor[2],
-						&pCrosshair->arReferenceDotColor[3]);
-			}
-		}
 	}
 	NeoUI::EndSection();
 }
