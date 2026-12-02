@@ -86,6 +86,7 @@
 #include "../../common/neo/bit_cast.h"
 #include "neo_player.h"
 #include "weapon_tachi.h"
+#include "weapon_supa7.h"
 #include "neo_gamerules.h"
 #include "tier1/convar_serverbounded.h"
 #endif
@@ -118,6 +119,7 @@ static ConVar old_armor( "player_old_armor", "0" );
 static ConVar physicsshadowupdate_render( "physicsshadowupdate_render", "0" );
 #ifdef NEO
 static ConVar sv_neo_block_physics_warp( "sv_neo_block_physics_warp", "1", FCVAR_NONE, "Attempt to prevent players from being teleported through walls by some physics objects" );
+extern ConVar sv_neo_reload_experimental;
 #endif
 bool IsInCommentaryMode( void );
 bool IsListeningToCommentary( void );
@@ -4019,7 +4021,9 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 			ucmd->buttons &= ~(IN_ATTACK | IN_JUMP | IN_SPEED |
                 IN_ALT1 | IN_ALT2 | IN_BACK | IN_FORWARD | IN_MOVELEFT | IN_MOVERIGHT | IN_RUN);
 			const bool isTachi = (dynamic_cast<CWeaponTachi*>(GetActiveWeapon()) != NULL);
-			if (!isTachi)
+			const bool isSupa7 = (dynamic_cast<CWeaponSupa7*>(GetActiveWeapon()) != NULL);
+			// with the experimental reloads, the Supa-7's freeze-time alt-fire picks slugs for the load
+			if (!isTachi && !(isSupa7 && sv_neo_reload_experimental.GetBool()))
 			{
 				ucmd->buttons &= ~IN_ATTACK2;
 			}
