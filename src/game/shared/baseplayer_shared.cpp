@@ -1716,7 +1716,7 @@ void CBasePlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& f
 	CalcViewRoll( eyeAngles );
 
 #if defined NEO && defined CLIENT_DLL
-	// The crosshair shows the kick instead, but it cannot show roll
+	// Apply kick to the crosshair only
 	eyeAngles[ROLL] += m_Local.m_vecPunchAngle[ROLL];
 #else
 	// Apply punch angle

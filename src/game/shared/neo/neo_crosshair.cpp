@@ -51,6 +51,15 @@ const wchar_t **CROSSHAIR_DYNAMICTYPE_LABELS = INTERNAL_CROSSHAIR_DYNAMICTYPE_LA
 static const wchar_t *INTERNAL_CROSSHAIR_SIZETYPE_LABELS[CROSSHAIR_SIZETYPE__TOTAL] = { L"Absolute", L"Screen halves" };
 const wchar_t **CROSSHAIR_SIZETYPE_LABELS = INTERNAL_CROSSHAIR_SIZETYPE_LABELS;
 
+CrosshairCenterDotRect CenterDotRect(const int iDotSize, const int x, const int y)
+{
+	const bool bOdd = ((iDotSize % 2) == 1);
+	const int iHalf = iDotSize / 2;
+	const int iStartCenter = bOdd ? iHalf + 1 : iHalf;
+	const int iEndCenter = iHalf;
+	return { -iStartCenter + x, -iStartCenter + y, iEndCenter + x, iEndCenter + y };
+}
+
 void PaintCrosshair(const CrosshairWepInfo *crh, const int inaccuracy, const int x, const int y)
 {
 	int wide, tall;
@@ -140,21 +149,18 @@ void PaintCrosshair(const CrosshairWepInfo *crh, const int inaccuracy, const int
 
 	if (crh->iCenterDot > 0)
 	{
-		const bool bOdd = ((crh->iCenterDot % 2) == 1);
-		const int iHalf = crh->iCenterDot / 2;
-		const int iStartCenter = bOdd ? iHalf + 1 : iHalf;
-		const int iEndCenter = iHalf;
+		const CrosshairCenterDotRect dotRect = CenterDotRect(crh->iCenterDot, x, y);
 		const bool bSeparateColorDot = (crh->flags & CROSSHAIR_FLAG_SEPERATEDOTCOLOR);
 
 		if (crh->iOutline > 0)
 		{
 			vgui::surface()->DrawSetColor(bSeparateColorDot ? crh->colorDotOutline : crh->colorOutline);
-			vgui::surface()->DrawFilledRect(-iStartCenter + x -crh->iOutline, -iStartCenter + y -crh->iOutline,
-											iEndCenter + x +crh->iOutline, iEndCenter + y +crh->iOutline);
+			vgui::surface()->DrawFilledRect(dotRect.x0 - crh->iOutline, dotRect.y0 - crh->iOutline,
+											dotRect.x1 + crh->iOutline, dotRect.y1 + crh->iOutline);
 		}
 
 		vgui::surface()->DrawSetColor(bSeparateColorDot ? crh->colorDot : crh->color);
-		vgui::surface()->DrawFilledRect(-iStartCenter + x, -iStartCenter + y, iEndCenter + x, iEndCenter + y);
+		vgui::surface()->DrawFilledRect(dotRect.x0, dotRect.y0, dotRect.x1, dotRect.y1);
 	}
 
 	if (iCircleRad > 0 && iCircleSegments > 0)

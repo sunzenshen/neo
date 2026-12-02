@@ -204,6 +204,15 @@ enum NeoXHairSerial
 };
 
 #ifdef CLIENT_DLL
+struct CrosshairCenterDotRect
+{
+	int x0;
+	int y0;
+	int x1;
+	int y1;
+};
+
+CrosshairCenterDotRect CenterDotRect(const int iDotSize, const int x, const int y);
 void PaintCrosshair(const CrosshairWepInfo *crh, const int inaccuracy, const int x, const int y);
 int HalfInaccuracyConeInScreenPixels(C_NEOBaseCombatWeapon *pWeapon, int halfScreenWidth);
 
