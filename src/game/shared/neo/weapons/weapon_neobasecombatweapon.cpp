@@ -971,7 +971,12 @@ void CNEOBaseCombatWeapon::AddViewKick()
 	// TODO: Resetting viewpunch here doesn't just affect viewkick, but also aimpunch.
 	// This if-check is a temporary workaround until we can separate the two.
 	if (!sv_suppress_viewpunch.GetBool()) {
+		// The shot replaces only the weapon's pitch and yaw; a landing roll plays out
+		const float flRoll = owner->m_Local.m_vecPunchAngle.GetZ();
+		const float flRollVel = owner->m_Local.m_vecPunchAngleVel.GetZ();
 		owner->ViewPunchReset();
+		owner->m_Local.m_vecPunchAngle.SetZ(flRoll);
+		owner->m_Local.m_vecPunchAngleVel.SetZ(flRollVel);
 	}
 
 	auto kickInfo = m_weaponHandling.kickInfo;
