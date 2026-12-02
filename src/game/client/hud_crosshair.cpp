@@ -29,6 +29,8 @@
 #endif // PORTAL
 
 #ifdef NEO
+#include "iviewrender.h"
+#include "view_shared.h"
 #include "weapon_neobasecombatweapon.h"
 #include "weapon_srs.h"
 #include "neo_gamerules.h"
@@ -371,6 +373,33 @@ ConVar cl_neo_scope_restrict_to_rectangle("cl_neo_scope_restrict_to_rectangle", 
 
 #ifdef NEO
 
+static bool GetTrueAimPosition(C_NEO_Player *pPlayer, const Vector2D &vecCenter, Vector2D &vecPosition)
+{
+	const CViewSetup &viewSetup = *view->GetViewSetup();
+	Vector vecAim;
+	AngleVectors(viewSetup.angles + pPlayer->GetPunchAngle(), &vecAim);
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors(viewSetup.angles, &vecForward, &vecRight, &vecUp);
+	const float flDepth = DotProduct(vecAim, vecForward);
+	if (flDepth <= 0.0f)
+	{
+		return false;
+	}
+
+	// The render FOV already includes zoom and horizontal aspect scaling.
+	const float flHalfWidth = flDepth * tanf(DEG2RAD(viewSetup.fov * 0.5f));
+	const float flScreenX = DotProduct(vecAim, vecRight) / flHalfWidth;
+	const float flScreenY = DotProduct(vecAim, vecUp) * viewSetup.m_flAspectRatio / flHalfWidth;
+	if (fabsf(flScreenX) > 1.0f || fabsf(flScreenY) > 1.0f)
+	{
+		return false;
+	}
+
+	vecPosition.Init(vecCenter.x * (1.0f + flScreenX), vecCenter.y * (1.0f - flScreenY));
+	return true;
+}
+
 void CHudCrosshair::resetPlayersCrosshair()
 {
 	V_memset(m_szLocalStrPlayerCrosshair, 0, sizeof(m_szLocalStrPlayerCrosshair));
@@ -579,6 +608,25 @@ void CHudCrosshair::Paint( void )
 		showFriendlyFireCrosshair = IsPlayerIndex(iffTrace.GetEntityIndex()) && iffTrace.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber();
 	}
 
+#ifdef NEO
+	// Scoped weapons have no view kick, so their overlay already marks the shot.
+	const bool bTrueAim = !(bIsScopedWep && pPlayer->m_bInAim) && !bHideCrosshair &&
+		pPlayer->IsLocalPlayer() && pPlayer->IsAlive() && !pPlayer->IsObserver() &&
+		C_BasePlayer::LocalPlayerInFirstPersonView() && pPlayer->entindex() == render->GetViewEntity() && !UseVR();
+	Vector2D vecCenter(0.0f, 0.0f);
+	if (bTrueAim)
+	{
+		int screenWidth, screenHeight;
+		GetHudSize(screenWidth, screenHeight);
+		vecCenter.Init(screenWidth * 0.5f, screenHeight * 0.5f);
+
+		Vector2D vecAim = vecCenter;
+		bHideCrosshair = !GetTrueAimPosition(pPlayer, vecCenter, vecAim);
+		iX = RoundFloatToInt(vecAim.x);
+		iY = RoundFloatToInt(vecAim.y);
+	}
+
+#endif
 	if (bIsScopedWep && pPlayer->m_bInAim)
 	{
 		m_pCrosshair->DrawSelfCropped (
@@ -657,6 +705,16 @@ void CHudCrosshair::Paint( void )
 		}
 	}
 
+#ifdef NEO
+	if (bTrueAim)
+	{
+		constexpr int PIP_HALF_SIZE = 1;
+		surface()->DrawSetColor(crh->color);
+		surface()->DrawFilledRect(Floor2Int(vecCenter.x) - PIP_HALF_SIZE, Floor2Int(vecCenter.y) - PIP_HALF_SIZE,
+			Ceil2Int(vecCenter.x) + PIP_HALF_SIZE, Ceil2Int(vecCenter.y) + PIP_HALF_SIZE);
+	}
+
+#endif
 	if (bIsScopedWep && pPlayer->m_bInAim)
 	{
 		int screenWidth, screenHeight;
