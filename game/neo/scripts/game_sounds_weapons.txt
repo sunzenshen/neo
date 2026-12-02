@@ -204,6 +204,24 @@
         "wave"				"weapons/aa13/aa13_reload.wav"
 }
 
+"weapon_aa13.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/aa13/aa13_reload_unload.wav"
+}
+
+"weapon_aa13.reload_unload_part2"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/aa13/aa13_reload_unload_part2.wav"
+}
+
 "weapon_aa13.reload_load"
 {
 	"channel"		"CHAN_ITEM"
@@ -372,6 +390,15 @@
 	"wave"				"weapons/mpn45/mpn45_reload.wav"
 }
 
+"weapon_mpn45.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/mpn45/mpn45_reload_unload.wav"
+}
+
 "weapon_mpn45.reload_load"
 {
 	"channel"		"CHAN_ITEM"
@@ -462,6 +489,15 @@
 	"CompatibilityAttenuation"	"1.0"
 	"pitch"				"PITCH_NORM"
 	"wave"				"weapons/srm/srm_reload.wav"
+}
+
+"weapon_srm.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/srm/srm_reload_unload.wav"
 }
 
 "weapon_srm.reload_load"
@@ -567,6 +603,15 @@
 	"wave"				"weapons/jitte/jitte_reload.wav"
 }
 
+"weapon_jitte.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/jitte/jitte_reload_unload.wav"
+}
+
 "weapon_jitte.reload_load"
 {
 	"channel"		"CHAN_ITEM"
@@ -667,6 +712,15 @@
 	"volume"			"1.0"
 	"pitch"				"PITCH_NORM"
 	"wave"				"weapons/m41/m41_reload.wav"
+}
+
+"weapon_m41.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/m41/m41_reload_unload.wav"
 }
 
 "weapon_m41.reload_load"
@@ -887,6 +941,15 @@
 	"wave"			        "weapons/zr68/zr68_reload.wav"
 }
 
+"weapon_zr68.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/zr68/zr68_reload_unload.wav"
+}
+
 "weapon_zr68.reload_load"
 {
 	"channel"		"CHAN_ITEM"
@@ -912,6 +975,15 @@
 	"volume"		"1.0"
 	"pitch"			"PITCH_NORM"
 	"wave"			")weapons/zr68/zr68_reload_cycle.wav"
+}
+
+"weapon_zr68l.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/zr68l/zr68l_reload_unload.wav"
 }
 
 "weapon_zr68l.reload_load"
@@ -1074,6 +1146,15 @@
 	"wave"			        "weapons/mx/mx_reload.wav"
 }
 
+"weapon_mx.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/mx/mx_reload_unload.wav"
+}
+
 "weapon_mx.reload_load"
 {
 	"channel"		"CHAN_ITEM"
@@ -1173,6 +1254,24 @@
 	"volume"			"1.0"	
 	"pitch"				"PITCH_NORM"
 	"wave"			        "weapons/pz/pz_reload.wav"
+}
+
+"weapon_pz.reload_unload"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/pz/pz_reload_unload.wav"
+}
+
+"weapon_pz.reload_unload_part2"
+{
+	"channel"		"CHAN_ITEM"
+	"soundlevel"	"SNDLVL_NORM"
+	"volume"		"1.0"
+	"pitch"			"PITCH_NORM"
+	"wave"			")weapons/pz/pz_reload_unload_part2.wav"
 }
 
 "weapon_pz.reload_load"

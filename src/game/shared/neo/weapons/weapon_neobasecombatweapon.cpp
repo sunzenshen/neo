@@ -48,6 +48,7 @@ BEGIN_NETWORK_TABLE( CNEOBaseCombatWeapon, DT_NEOBaseCombatWeapon )
 	RecvPropInt(RECVINFO(m_nReloadTable)),
 	RecvPropTime(RECVINFO(m_flReloadStart)),
 	RecvPropInt(RECVINFO(m_nReloadSoundsDone)),
+	RecvPropBool(RECVINFO(m_bChamberEmpty)),
 	RecvPropInt(RECVINFO(m_spawnflags)),
 #else
 	SendPropTime(SENDINFO(m_flSoonestAttack)),
@@ -60,6 +61,7 @@ BEGIN_NETWORK_TABLE( CNEOBaseCombatWeapon, DT_NEOBaseCombatWeapon )
 	SendPropInt(SENDINFO(m_nReloadTable)),
 	SendPropTime(SENDINFO(m_flReloadStart)),
 	SendPropInt(SENDINFO(m_nReloadSoundsDone)),
+	SendPropBool(SENDINFO(m_bChamberEmpty)),
 	SendPropInt(SENDINFO(m_spawnflags)),
 	SendPropExclude("DT_BaseAnimating", "m_nSequence"),
 #endif
@@ -77,6 +79,7 @@ BEGIN_PREDICTION_DATA(CNEOBaseCombatWeapon)
 	DEFINE_PRED_FIELD(m_nReloadTable, FIELD_INTEGER, FTYPEDESC_INSENDTABLE),
 	DEFINE_PRED_FIELD(m_flReloadStart, FIELD_FLOAT, FTYPEDESC_INSENDTABLE),
 	DEFINE_PRED_FIELD(m_nReloadSoundsDone, FIELD_INTEGER, FTYPEDESC_INSENDTABLE),
+	DEFINE_PRED_FIELD(m_bChamberEmpty, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE),
 END_PREDICTION_DATA()
 #endif
 
@@ -94,6 +97,7 @@ BEGIN_DATADESC( CNEOBaseCombatWeapon )
 	DEFINE_FIELD(m_nReloadTable, FIELD_INTEGER),
 	DEFINE_FIELD(m_flReloadStart, FIELD_TIME),
 	DEFINE_FIELD(m_nReloadSoundsDone, FIELD_INTEGER),
+	DEFINE_FIELD(m_bChamberEmpty, FIELD_BOOLEAN),
 END_DATADESC()
 #endif
 
@@ -258,6 +262,8 @@ CNEOBaseCombatWeapon::CNEOBaseCombatWeapon( void )
 	m_nReloadTable = -1;
 	m_flReloadStart = 0.0f;
 	m_nReloadSoundsDone = 0;
+	// Spawn ammo includes the chambered round; only a tactical reload adds an extra round.
+	m_bChamberEmpty = false;
 }
 
 const CNEOWeaponInfo &CNEOBaseCombatWeapon::GetNEOWpnData() const
@@ -445,6 +451,12 @@ void CNEOBaseCombatWeapon::Equip(CBaseCombatCharacter* pOwner)
 
 bool CNEOBaseCombatWeapon::Reload( void )
 {
+	const ReloadRequest_t request = ReloadPhasesOnRequest();
+	if (request != RELOAD_REQUEST_DEFAULT)
+	{
+		return request == RELOAD_REQUEST_STARTED;
+	}
+
 	const bool bEmptyReload = UsesClipsForAmmo1() && m_iClip1 <= 0 &&
 		SelectWeightedSequence(ACT_VM_RELOAD_EMPTY) != ACTIVITY_NOT_AVAILABLE;
 
@@ -509,6 +521,44 @@ static constexpr float RELOAD_SOUND_LEAD = 0.02f;
 bool CNEOBaseCombatWeapon::IsReloadPhaseSystemEnabled() const
 {
 	return sv_neo_reload_experimental.GetBool() && !GetNEOWpnData().m_reloadTables.IsEmpty();
+}
+
+CNEOBaseCombatWeapon::ReloadRequest_t CNEOBaseCombatWeapon::ReloadPhasesOnRequest()
+{
+	if (!IsReloadPhaseSystemEnabled())
+	{
+		return RELOAD_REQUEST_DEFAULT;
+	}
+
+	// The phase paths below bypass DefaultReload, so a call during a reload must not restart it.
+	if (m_bInReload)
+	{
+		return RELOAD_REQUEST_REFUSED;
+	}
+
+	// A lost resume must still allow chambering the loaded magazine, even without spare ammo.
+	if (HasChamberSlot() && m_bChamberEmpty && m_iClip1 > 0)
+	{
+		static constexpr const char *VM_SEQ_RELOAD_DRY = "reload";
+		const int iTable = GetNEOWpnData().FindReloadTable(VM_SEQ_RELOAD_DRY);
+		if (iTable < 0 || !PlayReloadSequence(VM_SEQ_RELOAD_DRY, iTable, RELOAD_GESTURE_KEEP_START))
+		{
+			return RELOAD_REQUEST_REFUSED;
+		}
+
+		// Keep the loaded magazine's ammo; only the cycle phase still needs credit.
+		m_nReloadPhase = RELOAD_PHASE_LOADED;
+		CBaseCombatWeapon::WeaponSound(RELOAD_NPC);
+		return RELOAD_REQUEST_STARTED;
+	}
+
+	if (HasChamberSlot() && RoundsInMagazine() >= MagazineCapacity())
+	{
+		return RELOAD_REQUEST_REFUSED;
+	}
+
+	// The tactical sequence omits the bolt cycle and retains the chambered round.
+	return StartPartialReload() ? RELOAD_REQUEST_STARTED : RELOAD_REQUEST_DEFAULT;
 }
 
 const char *CNEOBaseCombatWeapon::FindResumeSequence() const
@@ -587,9 +637,19 @@ void CNEOBaseCombatWeapon::RunReloadPhases()
 
 void CNEOBaseCombatWeapon::FinishReloadPhase(ReloadPhase_t phase)
 {
-	if (phase == RELOAD_PHASE_LOADED)
+	// Keep only the chambered round when the magazine comes out.
+	if (phase == RELOAD_PHASE_UNLOADED)
+	{
+		m_iClip1 = IsRoundChambered() ? 1 : 0;
+	}
+	else if (phase == RELOAD_PHASE_LOADED)
 	{
 		m_flReloadReadyTime = gpGlobals->curtime;
+	}
+
+	if (phase == RELOAD_PHASE_CYCLED)
+	{
+		m_bChamberEmpty = false;
 	}
 
 	m_nReloadPhase = phase;
@@ -608,10 +668,49 @@ bool CNEOBaseCombatWeapon::ResumeReload()
 		return false;
 	}
 
-	// Discard the magazine only when resuming after unload.
+	// A resume after unload keeps only the chambered round.
 	if (m_nReloadPhase == RELOAD_PHASE_UNLOADED)
 	{
-		m_iClip1 = 0;
+		m_iClip1 = IsRoundChambered() ? 1 : 0;
+	}
+
+	return PlayReloadSequence(pszName, iTable, RELOAD_GESTURE_KEEP_END);
+}
+
+// The tactical sequence has no activity; ACT_VM_RELOAD selects the dry reload.
+bool CNEOBaseCombatWeapon::StartPartialReload()
+{
+	static constexpr const char *VM_SEQ_RELOAD_PARTIAL = "reload_skipcycle";
+	if (!IsReloadPhaseSystemEnabled() || !IsRoundChambered())
+	{
+		return false;
+	}
+
+	if (!UsesClipsForAmmo1() || RoundsInMagazine() >= MagazineCapacity() || m_iPrimaryAmmoCount <= 0)
+	{
+		return false;
+	}
+
+	const int iTable = GetNEOWpnData().FindReloadTable(VM_SEQ_RELOAD_PARTIAL);
+	CBaseViewModel *pVM = iTable >= 0 ? ReloadViewModel() : nullptr;
+	if (!pVM || pVM->LookupSequence(VM_SEQ_RELOAD_PARTIAL) < 0)
+	{
+		return false;
+	}
+
+	m_nReloadPhase = RELOAD_PHASE_NONE;
+	return PlayReloadSequence(VM_SEQ_RELOAD_PARTIAL, iTable, RELOAD_GESTURE_KEEP_START);
+}
+
+// Named sequences carry no activity, so time their reload phases and gesture explicitly.
+bool CNEOBaseCombatWeapon::PlayReloadSequence(const char *pszName, int iTable, ReloadGestureFit_t gestureFit)
+{
+	auto *pOwner = ToHL2MPPlayer(GetOwner());
+	CBaseViewModel *pVM = ReloadViewModel();
+	const int iSequence = pVM ? pVM->LookupSequence(pszName) : -1;
+	if (!pOwner || iSequence < 0)
+	{
+		return false;
 	}
 
 	// Third person uses a world model that may lack the resume sequence.
@@ -623,9 +722,9 @@ bool CNEOBaseCombatWeapon::ResumeReload()
 	SendViewModelAnim(iSequence);
 
 	const float flDuration = pVM->SequenceDuration(iSequence);
-	ToHL2MPPlayer(GetOwner())->DoAnimationEvent(PLAYERANIMEVENT_RELOAD,
-		CHL2MPPlayerAnimState::PackReloadGestureData(RELOAD_GESTURE_KEEP_END, flDuration));
+	pOwner->DoAnimationEvent(PLAYERANIMEVENT_RELOAD, CHL2MPPlayerAnimState::PackReloadGestureData(gestureFit, flDuration));
 
+	// the clip end is the fire point: no ReloadReadyBeforeEnd on this path
 	const float flEnd = gpGlobals->curtime + flDuration;
 	GetOwner()->SetNextAttack(flEnd);
 	m_flNextPrimaryAttack = m_flNextSecondaryAttack = flEnd;
@@ -635,6 +734,33 @@ bool CNEOBaseCombatWeapon::ResumeReload()
 	StartReloadPhases(iTable);
 	m_bInReload = true;
 	return true;
+}
+
+// The old magazine is out and the fresh one not yet in: the reload is about to refill the clip
+bool CNEOBaseCombatWeapon::IsReloadPastUnload() const
+{
+	return IsReloadPhaseSystemEnabled() && m_bInReload && m_nReloadPhase == RELOAD_PHASE_UNLOADED;
+}
+
+bool CNEOBaseCombatWeapon::HasChamberSlot() const
+{
+	return IsReloadPhaseSystemEnabled() && GetNEOWpnData().m_bChamberedRound;
+}
+
+// The clip counts the chambered round; the chamber is empty after the last shot until a 3_cycle
+bool CNEOBaseCombatWeapon::IsRoundChambered() const
+{
+	return HasChamberSlot() && m_iClip1 > 0 && !m_bChamberEmpty;
+}
+
+int CNEOBaseCombatWeapon::RoundsInMagazine() const
+{
+	return m_iClip1 - (IsRoundChambered() ? 1 : 0);
+}
+
+int CNEOBaseCombatWeapon::MagazineCapacity() const
+{
+	return GetMaxClip1();
 }
 
 // The client can attach a world model to the weapon entity, so read the owner's view model, not this entity's.
@@ -670,8 +796,14 @@ void CNEOBaseCombatWeapon::StopReloadSoundPieces()
 void CNEOBaseCombatWeapon::Drop(const Vector &vecVelocity)
 {
 	StopReloadSoundPieces();
-	m_nReloadPhase = RELOAD_PHASE_NONE;
-	m_nReloadTable = -1;
+
+	// Preserve a pending bolt cycle for the next owner's draw.
+	// NEO TODO: Should a drop after 1_unload also resume for the next owner?
+	if (!(m_nReloadPhase >= RELOAD_PHASE_LOADED && FindResumeSequence()))
+	{
+		m_nReloadPhase = RELOAD_PHASE_NONE;
+		m_nReloadTable = -1;
+	}
 
 	BaseClass::Drop(vecVelocity);
 }
@@ -709,6 +841,7 @@ void CNEOBaseCombatWeapon::FinishReload(void)
 	{
 		m_nReloadPhase = Max(static_cast<ReloadPhase_t>(m_nReloadPhase.Get()), RELOAD_PHASE_LOADED);
 	}
+	const int iChambered = IsRoundChambered() ? 1 : 0;
 
 	CBaseCombatCharacter* pOwner = GetOwner();
 
@@ -718,7 +851,7 @@ void CNEOBaseCombatWeapon::FinishReload(void)
 		if (UsesClipsForAmmo1())
 		{
 			int primary = MIN(GetMaxClip1(), m_iPrimaryAmmoCount);
-			m_iClip1 = primary;
+			m_iClip1 = iChambered + primary;
 			m_iPrimaryAmmoCount -= primary;
 		}
 
@@ -832,6 +965,7 @@ float CNEOBaseCombatWeapon::GetPenetration() const
 
 bool CNEOBaseCombatWeapon::Holster(CBaseCombatWeapon* pSwitchingTo)
 {
+	// NEO TODO: Decide whether RELOAD_END should stop the gesture on a switch.
 	StopReloadSoundPieces();
 	if (!FindResumeSequence())
 	{
@@ -1292,6 +1426,13 @@ void CNEOBaseCombatWeapon::PrimaryAttack(void)
 		return;
 	}
 
+	// A loaded magazine cannot fire until a reload cycle chambers a round.
+	else if (HasChamberSlot() && m_bChamberEmpty && m_iClip1 > 0)
+	{
+		CheckReload();
+		return;
+	}
+
 	else if (m_iClip1 == 0)
 	{
 		if (!m_bFireOnEmpty)
@@ -1394,6 +1535,12 @@ void CNEOBaseCombatWeapon::PrimaryAttack(void)
 	{
 		info.m_iShots = MIN(info.m_iShots, m_iClip1);
 		m_iClip1 -= info.m_iShots;
+
+		// The last shot requires a bolt cycle on the next reload.
+		if (HasChamberSlot() && m_iClip1 <= 0)
+		{
+			m_bChamberEmpty = true;
+		}
 	}
 	else
 	{
