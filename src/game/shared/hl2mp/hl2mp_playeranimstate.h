@@ -47,6 +47,8 @@ public:
 	virtual float GetCurrentMaxGroundSpeed();
 #ifdef NEO
 	virtual void ComputeSequences(CStudioHdr* pStudioHdr);
+
+	static constexpr int RELOAD_EVENT_RESUMED = 1;
 #endif
 
 	void DebugShowAnimStateFull(int iStartLine);

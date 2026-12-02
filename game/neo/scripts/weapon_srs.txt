@@ -1,3 +1,5 @@
+#base "weapon_srs_reload_phases.txt"
+
 // SRS
 
 WeaponData

@@ -34,6 +34,76 @@ CNEOWeaponInfo::CNEOWeaponInfo()
 }
 
 
+static constexpr const char *RELOAD_PHASE_NAMES[RELOAD_PHASE_COUNT] = { "", "1_unload", "2_load", "3_cycle" };
+
+struct ReloadSoundKeys_t
+{
+	const char *pszName;
+	const char *pszTime;
+};
+
+static constexpr ReloadSoundKeys_t RELOAD_SOUND_KEYS[RELOAD_SOUNDS_PER_ROW] =
+{
+	{ "sound_name", "sound" }, { "sound2_name", "sound2" }, { "sound3_name", "sound3" }
+};
+
+static ReloadPhase_t ReloadPhaseFromName(const char *pszName)
+{
+	for (int i = RELOAD_PHASE_UNLOADED; i < RELOAD_PHASE_COUNT; ++i)
+	{
+		if (V_stricmp(pszName, RELOAD_PHASE_NAMES[i]) == 0)
+		{
+			return static_cast<ReloadPhase_t>(i);
+		}
+	}
+	return RELOAD_PHASE_NONE;
+}
+
+void CNEOWeaponInfo::ParseReloadPhases(KeyValues *pBlock)
+{
+	m_reloadTables.Purge();
+	KeyValues *pSeq = pBlock ? pBlock->GetFirstTrueSubKey() : nullptr;
+
+	for (; pSeq; pSeq = pSeq->GetNextTrueSubKey())
+	{
+		ReloadPhaseTable_t &table = m_reloadTables[m_reloadTables.AddToTail()];
+		V_strncpy(table.szSequence, pSeq->GetName(), sizeof(table.szSequence));
+		table.iNumRows = 0;
+
+		for (KeyValues *pRow = pSeq->GetFirstTrueSubKey(); pRow && table.iNumRows < RELOAD_PHASE_ROWS_MAX; pRow = pRow->GetNextTrueSubKey())
+		{
+			const ReloadPhase_t phase = ReloadPhaseFromName(pRow->GetName());
+			if (phase == RELOAD_PHASE_NONE)
+			{
+				Warning("%s: unknown reload phase \"%s\" in \"%s\"\n", szClassName, pRow->GetName(), table.szSequence);
+				continue;
+			}
+
+			ReloadPhaseRow_t &row = table.rows[table.iNumRows++];
+			row.phase = phase;
+			row.flAmmo = pRow->GetFloat("ammo");
+			for (int j = 0; j < RELOAD_SOUNDS_PER_ROW; ++j)
+			{
+				row.sounds[j].flAt = pRow->GetFloat(RELOAD_SOUND_KEYS[j].pszTime);
+				V_strncpy(row.sounds[j].szName, pRow->GetString(RELOAD_SOUND_KEYS[j].pszName), sizeof(row.sounds[j].szName));
+			}
+			V_strncpy(row.szResume, pRow->GetString("resume"), sizeof(row.szResume));
+		}
+	}
+}
+
+int CNEOWeaponInfo::FindReloadTable(const char *pszSequence) const
+{
+	for (int i = 0; i < m_reloadTables.Count(); ++i)
+	{
+		if (V_stricmp(m_reloadTables[i].szSequence, pszSequence) == 0)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
 void CNEOWeaponInfo::Parse( KeyValues *pKeyValuesData, const char *szWeaponName )
 {
 	BaseClass::Parse( pKeyValuesData, szWeaponName );
@@ -42,6 +112,7 @@ void CNEOWeaponInfo::Parse( KeyValues *pKeyValuesData, const char *szWeaponName 
 	m_iBullets = pKeyValuesData->GetInt( "Bullets", 1 );
 	m_flCycleTime = pKeyValuesData->GetFloat( "CycleTime", 0.15 );
 	m_flReloadReadyBeforeEnd = pKeyValuesData->GetFloat( "ReloadReadyBeforeEnd", 0.0f );
+	ParseReloadPhases(pKeyValuesData->FindKey("ReloadPhases"));
 
 	const char *notFoundStr = "notfound";
 	Q_strncpy(szViewModel2, pKeyValuesData->GetString("team2viewmodel", notFoundStr), MAX_WEAPON_STRING);

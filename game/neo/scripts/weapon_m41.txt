@@ -1,3 +1,5 @@
+#base "weapon_mosok41_reload_phases.txt"
+
 // M41
 
 WeaponData

@@ -142,6 +142,7 @@ public:
 #endif // CLIENT_DLL
 
 	virtual void Equip(CBaseCombatCharacter* pOwner) override;
+	virtual void Drop(const Vector &vecVelocity) override;
 	virtual	void CheckReload(void) override;
 
 	virtual bool Reload( void ) override;
@@ -298,9 +299,24 @@ protected:
 	CNetworkVar(float, m_flReloadReadyTime);
 
 private:
+	CNetworkVar(int, m_nReloadPhase);
+	CNetworkVar(int, m_nReloadTable);
+	CNetworkVar(float, m_flReloadStart);
+	CNetworkVar(int, m_nReloadSoundsDone);
+
 	CNEOBaseCombatWeapon(const CNEOBaseCombatWeapon &other);
 	bool HasEmptyIdle();
 
+	bool IsReloadPhaseSystemEnabled() const;
+
+	void StartReloadPhases(int iTable);
+	void RunReloadPhases();
+	void FinishReloadPhase(ReloadPhase_t phase);
+	const char *FindResumeSequence() const;
+	bool ResumeReload();
+	void StopReloadSoundPieces();
+	void EmitReloadSoundPiece(const char *pszSound);
+	CBaseViewModel *ReloadViewModel() const;
 };
 
 #endif // WEAPON_NEO_BASECOMBATWEAPON_SHARED_H

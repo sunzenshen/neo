@@ -1,3 +1,5 @@
+#base "weapon_zr68l_reload_phases.txt"
+
 // ZR68L
 
 WeaponData

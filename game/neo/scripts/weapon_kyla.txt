@@ -1,3 +1,5 @@
+#base "weapon_klya9_reload_phases.txt"
+
 // Kyla
 WeaponData
 {

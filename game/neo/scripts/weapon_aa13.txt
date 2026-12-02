@@ -1,3 +1,5 @@
+#base "weapon_aa13_reload_phases.txt"
+
 //AA13
 
 WeaponData

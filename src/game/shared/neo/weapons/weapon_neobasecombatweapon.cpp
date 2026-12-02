@@ -44,6 +44,10 @@ BEGIN_NETWORK_TABLE( CNEOBaseCombatWeapon, DT_NEOBaseCombatWeapon )
 	RecvPropInt(RECVINFO(m_nNumShotsFired)),
 	RecvPropBool(RECVINFO(m_bTriggerReset)),
 	RecvPropTime(RECVINFO(m_flReloadReadyTime)),
+	RecvPropInt(RECVINFO(m_nReloadPhase)),
+	RecvPropInt(RECVINFO(m_nReloadTable)),
+	RecvPropTime(RECVINFO(m_flReloadStart)),
+	RecvPropInt(RECVINFO(m_nReloadSoundsDone)),
 	RecvPropInt(RECVINFO(m_spawnflags)),
 #else
 	SendPropTime(SENDINFO(m_flSoonestAttack)),
@@ -52,6 +56,10 @@ BEGIN_NETWORK_TABLE( CNEOBaseCombatWeapon, DT_NEOBaseCombatWeapon )
 	SendPropInt(SENDINFO(m_nNumShotsFired)),
 	SendPropBool(SENDINFO(m_bTriggerReset)),
 	SendPropTime(SENDINFO(m_flReloadReadyTime)),
+	SendPropInt(SENDINFO(m_nReloadPhase)),
+	SendPropInt(SENDINFO(m_nReloadTable)),
+	SendPropTime(SENDINFO(m_flReloadStart)),
+	SendPropInt(SENDINFO(m_nReloadSoundsDone)),
 	SendPropInt(SENDINFO(m_spawnflags)),
 	SendPropExclude("DT_BaseAnimating", "m_nSequence"),
 #endif
@@ -65,6 +73,10 @@ BEGIN_PREDICTION_DATA(CNEOBaseCombatWeapon)
 	DEFINE_PRED_FIELD(m_nNumShotsFired, FIELD_INTEGER, FTYPEDESC_INSENDTABLE),
 	DEFINE_PRED_FIELD(m_bTriggerReset, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE),
 	DEFINE_PRED_FIELD(m_flReloadReadyTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE),
+	DEFINE_PRED_FIELD(m_nReloadPhase, FIELD_INTEGER, FTYPEDESC_INSENDTABLE),
+	DEFINE_PRED_FIELD(m_nReloadTable, FIELD_INTEGER, FTYPEDESC_INSENDTABLE),
+	DEFINE_PRED_FIELD(m_flReloadStart, FIELD_FLOAT, FTYPEDESC_INSENDTABLE),
+	DEFINE_PRED_FIELD(m_nReloadSoundsDone, FIELD_INTEGER, FTYPEDESC_INSENDTABLE),
 END_PREDICTION_DATA()
 #endif
 
@@ -78,11 +90,18 @@ BEGIN_DATADESC( CNEOBaseCombatWeapon )
 	DEFINE_FIELD(m_nNumShotsFired, FIELD_INTEGER),
 	DEFINE_FIELD(m_bTriggerReset, FIELD_BOOLEAN),
 	DEFINE_FIELD(m_flReloadReadyTime, FIELD_TIME),
+	DEFINE_FIELD(m_nReloadPhase, FIELD_INTEGER),
+	DEFINE_FIELD(m_nReloadTable, FIELD_INTEGER),
+	DEFINE_FIELD(m_flReloadStart, FIELD_TIME),
+	DEFINE_FIELD(m_nReloadSoundsDone, FIELD_INTEGER),
 END_DATADESC()
 #endif
 
 ConVar sv_neo_accuracy_penalty_scale("sv_neo_accuracy_penalty_scale", "1.0", FCVAR_REPLICATED, "Scales the accuracy penalty per shot.", true, 0.0f, true, 2.0f);
 ConVar sv_neo_dynamic_viewkick("sv_neo_dynamic_viewkick", "0", FCVAR_REPLICATED, "Enables view kick scaling based on current inaccuracy.", true, 0.0f, true, 1.0f);
+ConVar sv_neo_reload_experimental("sv_neo_reload_experimental", "0", FCVAR_REPLICATED,
+	"Enables reload mechanic experiments. Set before the map starts.",
+	true, 0.0f, true, 1.0f);
 
 const char *GetWeaponByLoadoutId(int id)
 {
@@ -235,6 +254,10 @@ static const WeaponHandlingInfo_t handlingTable[] = {
 CNEOBaseCombatWeapon::CNEOBaseCombatWeapon( void )
 {
 	m_bTriggerReset = true;
+	m_nReloadPhase = RELOAD_PHASE_NONE;
+	m_nReloadTable = -1;
+	m_flReloadStart = 0.0f;
+	m_nReloadSoundsDone = 0;
 }
 
 const CNEOWeaponInfo &CNEOBaseCombatWeapon::GetNEOWpnData() const
@@ -443,6 +466,13 @@ bool CNEOBaseCombatWeapon::Reload( void )
 	// the animation and the wait to fire still run to the end
 	m_flReloadReadyTime = Max(gpGlobals->curtime, m_flNextPrimaryAttack - GetNEOWpnData().m_flReloadReadyBeforeEnd);
 
+	if (IsReloadPhaseSystemEnabled())
+	{
+		CBaseViewModel *pVM = ReloadViewModel();
+		m_nReloadPhase = RELOAD_PHASE_NONE;
+		StartReloadPhases(pVM ? GetNEOWpnData().FindReloadTable(pVM->GetSequenceName(pVM->GetSequence())) : -1);
+	}
+
 	return true;
 
 #if(0)
@@ -473,6 +503,191 @@ bool CNEOBaseCombatWeapon::Reload( void )
 #endif
 }
 
+// Lead playback so the sound's first transient lands at its phase cue.
+static constexpr float RELOAD_SOUND_LEAD = 0.02f;
+
+bool CNEOBaseCombatWeapon::IsReloadPhaseSystemEnabled() const
+{
+	return sv_neo_reload_experimental.GetBool() && !GetNEOWpnData().m_reloadTables.IsEmpty();
+}
+
+const char *CNEOBaseCombatWeapon::FindResumeSequence() const
+{
+	const ReloadPhase_t phase = static_cast<ReloadPhase_t>(m_nReloadPhase.Get());
+	if (phase == RELOAD_PHASE_NONE || !GetNEOWpnData().m_reloadTables.IsValidIndex(m_nReloadTable))
+	{
+		return nullptr;
+	}
+
+	// Reuse the same draw if it was interrupted before its first phase.
+	const ReloadPhaseTable_t &table = GetNEOWpnData().m_reloadTables[m_nReloadTable];
+	if (table.iNumRows > 0 && table.rows[0].phase > phase)
+	{
+		return table.szSequence;
+	}
+
+	for (int i = 0; i < table.iNumRows; ++i)
+	{
+		if (table.rows[i].phase == phase)
+		{
+			return table.rows[i].szResume[0] ? table.rows[i].szResume : nullptr;
+		}
+	}
+	return nullptr;
+}
+
+void CNEOBaseCombatWeapon::StartReloadPhases(int iTable)
+{
+	m_nReloadTable = iTable;
+	m_flReloadStart = gpGlobals->curtime;
+	m_nReloadSoundsDone = 0;
+}
+
+void CNEOBaseCombatWeapon::RunReloadPhases()
+{
+	if (!m_bInReload || !GetNEOWpnData().m_reloadTables.IsValidIndex(m_nReloadTable))
+	{
+		return;
+	}
+
+	const ReloadPhaseTable_t &table = GetNEOWpnData().m_reloadTables[m_nReloadTable];
+	const float flElapsed = gpGlobals->curtime - m_flReloadStart;
+
+	// Sound cues can fall on either side of the ammo change.
+	for (int i = 0; i < table.iNumRows; ++i)
+	{
+		for (int j = 0; j < RELOAD_SOUNDS_PER_ROW; ++j)
+		{
+			const ReloadSoundPiece_t &piece = table.rows[i].sounds[j];
+			const int iBit = 1 << (i * RELOAD_SOUNDS_PER_ROW + j);
+			if (piece.szName[0] && !(m_nReloadSoundsDone & iBit) && flElapsed >= piece.flAt - RELOAD_SOUND_LEAD)
+			{
+				m_nReloadSoundsDone |= iBit;
+				EmitReloadSoundPiece(piece.szName);
+			}
+		}
+	}
+
+	for (int i = 0; i < table.iNumRows; ++i)
+	{
+		const ReloadPhaseRow_t &row = table.rows[i];
+		if (row.phase <= m_nReloadPhase)
+		{
+			continue;
+		}
+
+		if (flElapsed < row.flAmmo)
+		{
+			break;
+		}
+
+		FinishReloadPhase(row.phase);
+	}
+}
+
+void CNEOBaseCombatWeapon::FinishReloadPhase(ReloadPhase_t phase)
+{
+	if (phase == RELOAD_PHASE_LOADED)
+	{
+		m_flReloadReadyTime = gpGlobals->curtime;
+	}
+
+	m_nReloadPhase = phase;
+}
+
+bool CNEOBaseCombatWeapon::ResumeReload()
+{
+	const char *pszName = FindResumeSequence();
+	const int iTable = pszName ? GetNEOWpnData().FindReloadTable(pszName) : -1;
+	CBaseViewModel *pVM = iTable >= 0 ? ReloadViewModel() : nullptr;
+	const int iSequence = pVM ? pVM->LookupSequence(pszName) : -1;
+	if (iSequence < 0)
+	{
+		m_nReloadPhase = RELOAD_PHASE_NONE;
+		m_nReloadTable = -1;
+		return false;
+	}
+
+	// Defer discarding the magazine until a resume sequence is available.
+	m_iClip1 = 0;
+
+	// Third person uses a world model that may lack the resume sequence.
+	const int iOwnSequence = LookupSequence(pszName);
+	if (iOwnSequence >= 0)
+	{
+		SetSequence(iOwnSequence);
+	}
+	SendViewModelAnim(iSequence);
+
+	ToHL2MPPlayer(GetOwner())->DoAnimationEvent(PLAYERANIMEVENT_RELOAD, CHL2MPPlayerAnimState::RELOAD_EVENT_RESUMED);
+
+	const float flDuration = pVM->SequenceDuration(iSequence);
+
+	const float flEnd = gpGlobals->curtime + flDuration;
+	GetOwner()->SetNextAttack(flEnd);
+	m_flNextPrimaryAttack = m_flNextSecondaryAttack = flEnd;
+	SetWeaponIdleTime(flEnd);
+
+	m_flReloadReadyTime = 0.0f;
+	StartReloadPhases(iTable);
+	m_bInReload = true;
+	return true;
+}
+
+// The client can attach a world model to the weapon entity, so read the owner's view model, not this entity's.
+CBaseViewModel *CNEOBaseCombatWeapon::ReloadViewModel() const
+{
+	CBasePlayer *pOwner = ToBasePlayer(GetOwner());
+	return pOwner ? pOwner->GetViewModel(m_nViewModelIndex) : nullptr;
+}
+
+// Each sound piece has a separate entry from the standard reload sound, so stopping that sound does not stop them.
+void CNEOBaseCombatWeapon::StopReloadSoundPieces()
+{
+	CBaseCombatCharacter *pOwner = GetOwner();
+	if (!pOwner || !GetNEOWpnData().m_reloadTables.IsValidIndex(m_nReloadTable))
+	{
+		return;
+	}
+
+	const ReloadPhaseTable_t &table = GetNEOWpnData().m_reloadTables[m_nReloadTable];
+	for (int i = 0; i < table.iNumRows; ++i)
+	{
+		for (int j = 0; j < RELOAD_SOUNDS_PER_ROW; ++j)
+		{
+			const char *pszName = table.rows[i].sounds[j].szName;
+			if (pszName[0])
+			{
+				StopSound(pOwner->entindex(), pszName);
+			}
+		}
+	}
+}
+
+void CNEOBaseCombatWeapon::Drop(const Vector &vecVelocity)
+{
+	StopReloadSoundPieces();
+	m_nReloadPhase = RELOAD_PHASE_NONE;
+	m_nReloadTable = -1;
+
+	BaseClass::Drop(vecVelocity);
+}
+
+void CNEOBaseCombatWeapon::EmitReloadSoundPiece(const char *pszSound)
+{
+	CBaseCombatCharacter *pOwner = GetOwner();
+	if (!pOwner)
+	{
+		return;
+	}
+
+	CPASAttenuationFilter filter(pOwner, pszSound);
+	if (IsPredicted() && CBaseEntity::GetPredictionPlayer())
+	{
+		filter.UsePredictionRules();
+	}
+	EmitSound(filter, pOwner->entindex(), pszSound);
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: Reload has finished.
@@ -485,6 +700,11 @@ void CNEOBaseCombatWeapon::FinishReload(void)
 		return;
 	}
 	m_flReloadReadyTime = 0.0f;
+
+	if (IsReloadPhaseSystemEnabled())
+	{
+		m_nReloadPhase = Max(static_cast<ReloadPhase_t>(m_nReloadPhase.Get()), RELOAD_PHASE_LOADED);
+	}
 
 	CBaseCombatCharacter* pOwner = GetOwner();
 
@@ -532,10 +752,16 @@ bool CNEOBaseCombatWeapon::Deploy(void)
 		AddEffects(EF_BONEMERGE);
 		m_bTriggerReset = true;
 
+		bool bResumed = false;
+		if (m_nReloadPhase != RELOAD_PHASE_NONE)
+		{
+			bResumed = ResumeReload();
+		}
+
 		// An empty weapon draws with its slide held back where the model has that draw,
 		// which carries no activity, so it is picked by name
 		static constexpr const char *VM_SEQ_DRAW_EMPTY = "drawempty";
-		const int iDrawEmpty = (UsesClipsForAmmo1() && m_iClip1 <= 0) ? LookupSequence(VM_SEQ_DRAW_EMPTY) : ACTIVITY_NOT_AVAILABLE;
+		const int iDrawEmpty = (!bResumed && UsesClipsForAmmo1() && m_iClip1 <= 0) ? LookupSequence(VM_SEQ_DRAW_EMPTY) : ACTIVITY_NOT_AVAILABLE;
 		if (iDrawEmpty != ACTIVITY_NOT_AVAILABLE)
 		{
 			SetSequence(iDrawEmpty);
@@ -602,6 +828,13 @@ float CNEOBaseCombatWeapon::GetPenetration() const
 
 bool CNEOBaseCombatWeapon::Holster(CBaseCombatWeapon* pSwitchingTo)
 {
+	StopReloadSoundPieces();
+	if (!FindResumeSequence())
+	{
+		m_nReloadPhase = RELOAD_PHASE_NONE;
+		m_nReloadTable = -1;
+	}
+
 	return BaseClass::Holster(pSwitchingTo);
 }
 
@@ -656,6 +889,8 @@ void CNEOBaseCombatWeapon::ItemBusyFrame(void)
 {
 	BaseClass::ItemBusyFrame();
 	UpdateInaccuracy();
+
+	RunReloadPhases();
 
 	// The owner stays busy until the reload animation ends, but the magazine loads at the reload's ready time
 	if (m_bInReload && m_flReloadReadyTime > 0.0f && gpGlobals->curtime >= m_flReloadReadyTime)

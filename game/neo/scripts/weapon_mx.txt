@@ -1,3 +1,5 @@
+#base "weapon_mx_reload_phases.txt"
+
 // MX
 
 WeaponData

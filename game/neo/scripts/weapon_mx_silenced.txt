@@ -1,3 +1,5 @@
+#base "weapon_mx_reload_phases.txt"
+
 WeaponData
 {
 	// Weapon data is loaded by both the Game and Client DLLs.
