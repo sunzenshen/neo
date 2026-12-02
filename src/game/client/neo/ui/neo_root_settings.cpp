@@ -22,7 +22,6 @@
 #include "neo_theme.h"
 #include "neo_mp3player.h"
 #include "neo/ui/neo_scoreboard.h"
-#include <util_shared.h>
 
 #include <cwctype>
 
@@ -676,25 +675,7 @@ void NeoSettingsRestore(NeoSettings *ns, const NeoSettings::Keys::Flags flagsKey
 			ResetCrosshairToDefault(&pCrosshair->info, &pCrosshair->aeHipfireOpts);
 		}
 		pCrosshair->bEnabled = cvr->crosshair.GetBool();
-		pCrosshair->iReferenceDot = cvr->cl_neo_crosshair_reference_dot.GetInt();
-		{
-			const char *pszReferenceDotColor = cvr->cl_neo_crosshair_reference_dot_color.GetString();
-			pCrosshair->bReferenceDotSeparateColor = (pszReferenceDotColor[0] != '\0');
-			if (pCrosshair->bReferenceDotSeparateColor)
-			{
-				color32 cReferenceDotColor;
-				UTIL_StringToColor32(&cReferenceDotColor, pszReferenceDotColor);
-				pCrosshair->arReferenceDotColor[0] = cReferenceDotColor.r;
-				pCrosshair->arReferenceDotColor[1] = cReferenceDotColor.g;
-				pCrosshair->arReferenceDotColor[2] = cReferenceDotColor.b;
-				pCrosshair->arReferenceDotColor[3] = cReferenceDotColor.a;
-			}
-			else
-			{
-				static constexpr uint8 AR_REFERENCE_DOT_COLOR_DEFAULT[4] = { 255, 255, 255, 255 };
-				V_memcpy(pCrosshair->arReferenceDotColor, AR_REFERENCE_DOT_COLOR_DEFAULT, sizeof(AR_REFERENCE_DOT_COLOR_DEFAULT));
-			}
-		}
+		pCrosshair->bReferenceDot = cvr->cl_neo_crosshair_reference_dot.GetBool();
 		pCrosshair->bPreviewDynamicAccuracy = false;
 		pCrosshair->eClipboardInfo = XHAIREXPORTNOTIFY_NONE;
 		pCrosshair->bNetworkCrosshair = cvr->cl_neo_crosshair_network.GetBool();
@@ -966,19 +947,7 @@ void NeoSettingsSave(const NeoSettings *ns)
 		char szSequence[NEO_XHAIR_SEQMAX];
 		ExportCrosshair(const_cast<CrosshairInfo *>(&pCrosshair->info), szSequence);
 		cvr->crosshair.SetValue(pCrosshair->bEnabled);
-		cvr->cl_neo_crosshair_reference_dot.SetValue(pCrosshair->iReferenceDot);
-		if (pCrosshair->bReferenceDotSeparateColor)
-		{
-			char szReferenceDotColor[32];
-			V_snprintf(szReferenceDotColor, sizeof(szReferenceDotColor), "%d %d %d %d",
-					pCrosshair->arReferenceDotColor[0], pCrosshair->arReferenceDotColor[1],
-					pCrosshair->arReferenceDotColor[2], pCrosshair->arReferenceDotColor[3]);
-			cvr->cl_neo_crosshair_reference_dot_color.SetValue(szReferenceDotColor);
-		}
-		else
-		{
-			cvr->cl_neo_crosshair_reference_dot_color.SetValue("");
-		}
+		cvr->cl_neo_crosshair_reference_dot.SetValue(pCrosshair->bReferenceDot);
 		cvr->cl_neo_crosshair.SetValue(szSequence);
 		cvr->cl_neo_crosshair_network.SetValue(pCrosshair->bNetworkCrosshair);
 		cvr->cl_neo_crosshair_scope_inaccuracy.SetValue(pCrosshair->bInaccuracyInScope);
@@ -1417,25 +1386,11 @@ void NeoSettings_Video(NeoSettings *ns)
 void NeoSettings_Crosshair(NeoSettings *ns)
 {
 	static constexpr int IENABLE_ROWS = 1;
+	static constexpr int IREFDOT_ROWS = 1;
 	static constexpr int IVIEW_ROWS = 5;
 	static constexpr int IMISC_ROWS = 4;
-	static constexpr int IREFDOT_SLIDER_ROWS = 1;
-	static constexpr int IREFDOT_COLOR_TOGGLE_ROWS = 1;
-	static constexpr int IREFDOT_COLOR_ROWS = 1;
 	NeoSettings::Crosshair *pCrosshair = &ns->crosshair;
-	int iEnableRows = IENABLE_ROWS;
-	if (pCrosshair->bEnabled)
-	{
-		iEnableRows += IREFDOT_SLIDER_ROWS;
-		if (pCrosshair->iReferenceDot > 0)
-		{
-			iEnableRows += IREFDOT_COLOR_TOGGLE_ROWS;
-			if (pCrosshair->bReferenceDotSeparateColor)
-			{
-				iEnableRows += IREFDOT_COLOR_ROWS;
-			}
-		}
-	}
+	const int iEnableRows = IENABLE_ROWS + (pCrosshair->bEnabled ? IREFDOT_ROWS : 0);
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
 	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * iEnableRows;
@@ -1445,19 +1400,7 @@ void NeoSettings_Crosshair(NeoSettings *ns)
 		NeoUI::RingBoxBool(L"Crosshair", &pCrosshair->bEnabled);
 		if (pCrosshair->bEnabled)
 		{
-			NeoUI::SliderInt(L"Reference dot", &pCrosshair->iReferenceDot, 0, CROSSHAIR_MAX_CENTER_DOT);
-			if (pCrosshair->iReferenceDot > 0)
-			{
-				NeoUI::RingBoxBool(L"Separate reference dot color", &pCrosshair->bReferenceDotSeparateColor);
-				if (pCrosshair->bReferenceDotSeparateColor)
-				{
-					NeoUI::ColorEdit(L"Reference dot color",
-							&pCrosshair->arReferenceDotColor[0],
-							&pCrosshair->arReferenceDotColor[1],
-							&pCrosshair->arReferenceDotColor[2],
-							&pCrosshair->arReferenceDotColor[3]);
-				}
-			}
+			NeoUI::RingBoxBool(L"Reference dot", &pCrosshair->bReferenceDot);
 		}
 	}
 	NeoUI::EndSection();
