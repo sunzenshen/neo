@@ -197,6 +197,14 @@ public:
 	bool IsAirborne() const { return (!(GetFlags() & FL_ONGROUND)); }
 	bool IsAllowedToSuperJump(void);
 
+	bool UsesAimSway() const;
+	QAngle GetAimOffset() const;
+	void UpdateAimSway();
+	void ResetAimSway();
+
+	using BaseClass::GetAutoaimVector;
+	Vector GetAutoaimVector(float flScale) override;
+
 	bool GetInThermOpticCamo() const { return m_bInThermOpticCamo; }
 	// the classes whose vision mode the client draws as night vision (DoNEOVision)
 	bool HasNightVision() const { return GetClass() == NEO_CLASS_RECON || GetClass() == NEO_CLASS_JUGGERNAUT; }
@@ -297,6 +305,11 @@ private:
 	void FixupOnGroundFlag();
 
 public:
+	CNetworkVector(m_vecAimKick);
+	CNetworkVector(m_vecAimKickVel);
+	CNetworkVar(float, m_flAimSwayAmp);
+	CNetworkVar(float, m_flAimSwayPhase);
+
 	CNetworkVar(int, m_iNeoClass);
 	CNetworkVar(int, m_iNeoSkin);
 	CNetworkVar(int, m_iNeoStar);

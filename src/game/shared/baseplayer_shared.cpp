@@ -1725,6 +1725,12 @@ void CBasePlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& f
 	else
 	{
 		VectorAdd(eyeAngles, m_Local.m_vecPunchAngle, eyeAngles);
+
+		// Without a true-aim crosshair the view center is the bullet line
+		if (const auto *pNeoPlayer = ToNEOPlayer(this))
+		{
+			VectorAdd(eyeAngles, pNeoPlayer->GetAimOffset(), eyeAngles);
+		}
 	}
 #else
 	// Apply punch angle

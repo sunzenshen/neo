@@ -56,6 +56,19 @@ ConVar cl_autoreload_when_empty("cl_autoreload_when_empty", "1", FCVAR_USERINFO 
 	true, 0.0f, true, 1.0f);
 #endif
 
+ConVar sv_neo_aim_sway("sv_neo_aim_sway", "1", FCVAR_REPLICATED,
+	"Experiment: weapon kick and movement move the aim away from the crosshair center.", true, 0.0f, true, 1.0f);
+ConVar sv_neo_aim_sway_bots("sv_neo_aim_sway_bots", "0", FCVAR_REPLICATED,
+	"Experiment: bots use the aim sway too.", true, 0.0f, true, 1.0f);
+ConVar sv_neo_aim_sway_kick_scale("sv_neo_aim_sway_kick_scale", "1", FCVAR_REPLICATED,
+	"Experiment: scale of the weapon kick on the aim sway.", true, 0.0f, false, 0.0f);
+ConVar sv_neo_aim_sway_move_scale("sv_neo_aim_sway_move_scale", "1", FCVAR_REPLICATED,
+	"Experiment: scale of the movement sway.", true, 0.0f, false, 0.0f);
+ConVar sv_neo_aim_sway_erratic_scale("sv_neo_aim_sway_erratic_scale", "1", FCVAR_REPLICATED,
+	"Experiment: scale of the random wander while the aim returns.", true, 0.0f, false, 0.0f);
+ConVar sv_neo_aim_sway_hip_spread("sv_neo_aim_sway_hip_spread", "1", FCVAR_REPLICATED,
+	"Experiment: rifles keep master's minimum hip cone.", true, 0.0f, true, 1.0f);
+
 ConVar sv_neo_dev_loadout("sv_neo_dev_loadout", "0", FCVAR_CHEAT | FCVAR_REPLICATED | FCVAR_HIDDEN | FCVAR_DONTRECORD, "", true, 0.0f, true, 1.0f);
 
 // This default value is not a typo. The OGNT ghost beacon distance is 1800 Hammer units/inches, which equals a little over 45 meters.
@@ -1290,4 +1303,74 @@ void CNEO_Player::FixupOnGroundFlag()
 	if (!foundGround)
 		RemoveFlag(FL_ONGROUND); // not actually on ground, remove it!
 #endif
+}
+
+bool CNEO_Player::UsesAimSway() const
+{
+	if (!sv_neo_aim_sway.GetBool())
+	{
+		return false;
+	}
+
+	return !IsBot() || sv_neo_aim_sway_bots.GetBool();
+}
+
+QAngle CNEO_Player::GetAimOffset() const
+{
+	if (!UsesAimSway())
+	{
+		return vec3_angle;
+	}
+
+	// A flat figure eight: yaw swings once per phase cycle, pitch twice
+	const float phase = m_flAimSwayPhase;
+	const float amp = m_flAimSwayAmp;
+	const Vector &kick = m_vecAimKick.Get();
+	return QAngle(kick.x + amp * 0.5f * sinf(2.0f * phase), kick.y + amp * sinf(phase), 0.0f);
+}
+
+void CNEO_Player::ResetAimSway()
+{
+	m_vecAimKick.GetForModify().Init();
+	m_vecAimKickVel.GetForModify().Init();
+	m_flAimSwayAmp = 0.0f;
+	m_flAimSwayPhase = 0.0f;
+}
+
+void CNEO_Player::UpdateAimSway()
+{
+	if (!UsesAimSway() || !IsAlive() || IsObserver())
+	{
+		ResetAimSway();
+		return;
+	}
+
+	const float dt = gpGlobals->frametime;
+	const float speed = GetAbsVelocity().Length2D();
+	const float still = 1.0f - clamp(speed / NEO_SWAY_STILL_SPEED, 0.0f, 1.0f);
+	const bool ducked = (GetFlags() & FL_DUCKING) != 0;
+	const float timeScale = ducked ? 1.0f + (NEO_SWAY_CROUCH_RECOVERY - 1.0f) * still : 1.0f;
+
+	// Underdamped spring: the decay rate sets the recovery time, the swing sets the overshoot
+	const float decayRate = 0.5f * NEO_SWAY_DAMPING * timeScale;
+	const float swing = NEO_SWAY_FREQ * timeScale;
+	const float stiffness = decayRate * decayRate + swing * swing;
+	const float damping = 2.0f * decayRate;
+
+	Vector kick = m_vecAimKick;
+	Vector vel = m_vecAimKickVel;
+	kick += vel * dt;
+	vel *= MAX(0.0f, 1.0f - damping * dt);
+	vel -= kick * (stiffness * dt);
+
+	if (kick.LengthSqr() <= NEO_SWAY_REST_SQR && vel.LengthSqr() <= NEO_SWAY_REST_SQR)
+	{
+		kick.Init();
+		vel.Init();
+	}
+
+	kick.x = clamp(kick.x, -NEO_SWAY_MAX_KICK, NEO_SWAY_MAX_KICK);
+	kick.y = clamp(kick.y, -NEO_SWAY_MAX_KICK, NEO_SWAY_MAX_KICK);
+	m_vecAimKick = kick;
+	m_vecAimKickVel = vel;
 }

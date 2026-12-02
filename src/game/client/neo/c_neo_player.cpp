@@ -108,7 +108,12 @@ IMPLEMENT_CLIENTCLASS_DT(C_NEO_Player, DT_NEO_Player, CNEO_Player)
 	RecvPropTime(RECVINFO(m_flDeathTime)),
 
 	RecvPropEHandle(RECVINFO(m_hSpectatorTakeoverPlayerTarget)),
-	RecvPropEHandle(RECVINFO(m_hSpectatorTakeoverPlayerImpersonatingMe))
+	RecvPropEHandle(RECVINFO(m_hSpectatorTakeoverPlayerImpersonatingMe)),
+
+	RecvPropVector(RECVINFO(m_vecAimKick)),
+	RecvPropVector(RECVINFO(m_vecAimKickVel)),
+	RecvPropFloat(RECVINFO(m_flAimSwayAmp)),
+	RecvPropFloat(RECVINFO(m_flAimSwayPhase)),
 END_RECV_TABLE()
 
 BEGIN_PREDICTION_DATA(C_NEO_Player)
@@ -117,6 +122,10 @@ BEGIN_PREDICTION_DATA(C_NEO_Player)
 	DEFINE_PRED_FIELD(m_bInThermOpticCamo, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE),
 	DEFINE_PRED_FIELD(m_bLastTickInThermOpticCamo, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE),
 	DEFINE_PRED_FIELD(m_bInAim, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE),
+	DEFINE_PRED_FIELD_TOL(m_vecAimKick, FIELD_VECTOR, FTYPEDESC_INSENDTABLE, NEO_SWAY_PRED_TOLERANCE),
+	DEFINE_PRED_FIELD_TOL(m_vecAimKickVel, FIELD_VECTOR, FTYPEDESC_INSENDTABLE, NEO_SWAY_PRED_TOLERANCE),
+	DEFINE_PRED_FIELD_TOL(m_flAimSwayAmp, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, NEO_SWAY_PRED_TOLERANCE),
+	DEFINE_PRED_FIELD_TOL(m_flAimSwayPhase, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, NEO_SWAY_PRED_TOLERANCE),
 	DEFINE_PRED_FIELD(m_bInLean, FIELD_INTEGER, FTYPEDESC_INSENDTABLE),
 	DEFINE_PRED_FIELD(m_bInVision, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE),
 
@@ -805,7 +814,17 @@ float C_NEO_Player::GetMinFOV() const
 
 Vector C_NEO_Player::GetAutoaimVector( float flDelta )
 {
-	return BaseClass::GetAutoaimVector(flDelta);
+	const Vector vecBase = BaseClass::GetAutoaimVector(flDelta);
+	if (!UsesAimSway())
+	{
+		return vecBase;
+	}
+
+	QAngle angAim;
+	VectorAngles(vecBase, angAim);
+	Vector vecAim;
+	AngleVectors(angAim + GetAimOffset(), &vecAim);
+	return vecAim;
 }
 
 void C_NEO_Player::NotifyShouldTransmit( ShouldTransmitState_t state )
@@ -1467,6 +1486,7 @@ void C_NEO_Player::Spawn( void )
 {
 	BaseClass::Spawn();
 	FixupOnGroundFlag();
+	ResetAimSway();
 
 	m_bLastTickInThermOpticCamo = m_bInThermOpticCamo = false;
 	m_flCamoAuxLastTime = 0;

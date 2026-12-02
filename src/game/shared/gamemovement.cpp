@@ -1091,6 +1091,9 @@ void CGameMovement::CheckParameters( void )
 	}
 
 	DecayPunchAngle();
+#ifdef NEO
+	static_cast<CNEO_Player *>(player)->UpdateAimSway();
+#endif // NEO
 
 	// Take angles from command.
 	if ( !IsDead() )

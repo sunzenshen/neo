@@ -69,6 +69,10 @@ SendPropBool(SENDINFO(m_bIneligibleForLoadoutPick)),
 SendPropBool(SENDINFO(m_bCarryingGhost)),
 
 SendPropTime(SENDINFO(m_flCamoAuxLastTime)),
+SendPropVector(SENDINFO(m_vecAimKick), -1, SPROP_NOSCALE),
+SendPropVector(SENDINFO(m_vecAimKickVel), -1, SPROP_NOSCALE),
+SendPropFloat(SENDINFO(m_flAimSwayAmp), -1, SPROP_NOSCALE),
+SendPropFloat(SENDINFO(m_flAimSwayPhase), -1, SPROP_NOSCALE),
 SendPropTime(SENDINFO(m_flVisionLastTime)),
 SendPropTime(SENDINFO(m_flJumpLastTime)),
 
@@ -631,6 +635,8 @@ void CNEO_Player::Precache( void )
 
 void CNEO_Player::Spawn(void)
 {
+	ResetAimSway();
+
 	int teamNumber = GetTeamNumber();
 	ShowViewPortPanel(PANEL_SPECGUI, teamNumber == TEAM_SPECTATOR);
 
@@ -4484,4 +4490,18 @@ static void BotChangeClassFn(const CCommand& args)
 		if (player && player->IsBot() && player->GetTeamNumber() >= FIRST_GAME_TEAM)
 			player->RequestSetClass(botClass);
 	}
+}
+Vector CNEO_Player::GetAutoaimVector(float flScale)
+{
+	const Vector vecBase = BaseClass::GetAutoaimVector(flScale);
+	if (!UsesAimSway())
+	{
+		return vecBase;
+	}
+
+	QAngle angAim;
+	VectorAngles(vecBase, angAim);
+	Vector vecAim;
+	AngleVectors(angAim + GetAimOffset(), &vecAim);
+	return vecAim;
 }

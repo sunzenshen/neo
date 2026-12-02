@@ -383,7 +383,7 @@ static bool GetTrueAimPosition(C_NEO_Player *pPlayer, const Vector2D &vecCenter,
 {
 	const CViewSetup &viewSetup = *view->GetViewSetup();
 	Vector vecAim;
-	AngleVectors(viewSetup.angles + pPlayer->GetPunchAngle(), &vecAim);
+	AngleVectors(viewSetup.angles + pPlayer->GetPunchAngle() + pPlayer->GetAimOffset(), &vecAim);
 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors(viewSetup.angles, &vecForward, &vecRight, &vecUp);

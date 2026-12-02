@@ -181,6 +181,11 @@ public:
 	bool IsInAim() const { return m_bInAim; }
 	bool IsAllowedToSuperJump(void);
 
+	bool UsesAimSway() const;
+	QAngle GetAimOffset() const;
+	void UpdateAimSway();
+	void ResetAimSway();
+
 	const char *InternalGetNeoPlayerName() const;
 	const char *GetNeoPlayerName() const;
 	bool ClientWantNeoName() const;
@@ -235,6 +240,11 @@ public:
 	CNetworkVar(int, m_iXP);
 	CNetworkVar(int, m_iLoadoutWepChoice);
 	CNetworkVar(int, m_iNextSpawnClassChoice);
+
+	CNetworkVector(m_vecAimKick);
+	CNetworkVector(m_vecAimKickVel);
+	CNetworkVar(float, m_flAimSwayAmp);
+	CNetworkVar(float, m_flAimSwayPhase);
 
 	CNetworkVar(float, m_flCamoAuxLastTime);
 	CNetworkVar(float, m_flVisionLastTime);
