@@ -178,6 +178,9 @@ struct NeoSettings
 		CrosshairInfo info;
 		XHairExportNotify eClipboardInfo;
 		bool bEnabled;
+		int iReferenceDot;
+		bool bReferenceDotSeparateColor;
+		uint8 arReferenceDotColor[4];
 		bool bNetworkCrosshair;
 		bool bInaccuracyInScope;
 		bool bFriendlyFireWarning;
@@ -350,6 +353,8 @@ struct NeoSettings
 		CONVARREF_DEF(cl_neo_crosshair_network);
 		CONVARREF_DEF(cl_neo_crosshair_scope_inaccuracy);
 		CONVARREF_DEF(cl_neo_crosshair_friendly_fire_warning);
+		CONVARREF_DEF(cl_neo_crosshair_reference_dot);
+		CONVARREF_DEF(cl_neo_crosshair_reference_dot_color);
 		CONVARREF_DEF(crosshair);
 
 		// Friendly Markers

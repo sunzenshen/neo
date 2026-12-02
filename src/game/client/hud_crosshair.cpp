@@ -68,6 +68,11 @@ void CVGlobal_NeoClCrosshair(IConVar *var, [[maybe_unused]] const char *pOldStri
 
 ConVar cl_neo_crosshair_scope_inaccuracy("cl_neo_crosshair_scope_inaccuracy", "1", FCVAR_ARCHIVE, "Show the player's inaccuracy when scoped", true, 0, true, 1);
 ConVar cl_neo_crosshair_friendly_fire_warning("cl_neo_crosshair_friendly_fire_warning", "1", FCVAR_ARCHIVE, "Replace crosshair with friendly fire warning where applicable", true, 0, true, 1);
+ConVar cl_neo_crosshair_reference_dot("cl_neo_crosshair_reference_dot", "3", FCVAR_ARCHIVE,
+	"Size of the fixed dot at the screen center that the crosshair moves away from with weapon kick, 0 = off",
+	true, 0, true, CROSSHAIR_MAX_CENTER_DOT);
+ConVar cl_neo_crosshair_reference_dot_color("cl_neo_crosshair_reference_dot_color", "", FCVAR_ARCHIVE,
+	"Reference dot color as \"R G B A\" (0-255); empty uses the crosshair color");
 #endif
 
 CHudCrosshair::CHudCrosshair( const char *pElementName ) :
@@ -706,12 +711,31 @@ void CHudCrosshair::Paint( void )
 	}
 
 #ifdef NEO
-	if (bTrueAim)
+	const int iReferenceDot = cl_neo_crosshair_reference_dot.GetInt();
+	if (bTrueAim && iReferenceDot > 0)
 	{
-		constexpr int PIP_HALF_SIZE = 1;
-		surface()->DrawSetColor(crh->color);
-		surface()->DrawFilledRect(Floor2Int(vecCenter.x) - PIP_HALF_SIZE, Floor2Int(vecCenter.y) - PIP_HALF_SIZE,
-			Ceil2Int(vecCenter.x) + PIP_HALF_SIZE, Ceil2Int(vecCenter.y) + PIP_HALF_SIZE);
+		// Same rect math as PaintCrosshair's iCenterDot so equal sizes look equal
+		const bool bOdd = ((iReferenceDot % 2) == 1);
+		const int iHalf = iReferenceDot / 2;
+		const int iStartCenter = bOdd ? iHalf + 1 : iHalf;
+		const int iEndCenter = iHalf;
+		const int iCenterX = RoundFloatToInt(vecCenter.x);
+		const int iCenterY = RoundFloatToInt(vecCenter.y);
+
+		const char *pszReferenceDotColor = cl_neo_crosshair_reference_dot_color.GetString();
+		if (pszReferenceDotColor[0])
+		{
+			color32 cReferenceDotColor;
+			UTIL_StringToColor32(&cReferenceDotColor, pszReferenceDotColor);
+			surface()->DrawSetColor(Color(cReferenceDotColor.r, cReferenceDotColor.g,
+				cReferenceDotColor.b, cReferenceDotColor.a));
+		}
+		else
+		{
+			surface()->DrawSetColor(crh->color);
+		}
+		surface()->DrawFilledRect(-iStartCenter + iCenterX, -iStartCenter + iCenterY,
+			iEndCenter + iCenterX, iEndCenter + iCenterY);
 	}
 
 #endif
