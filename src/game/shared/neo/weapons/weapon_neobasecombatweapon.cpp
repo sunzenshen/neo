@@ -929,6 +929,92 @@ const WeaponSpreadInfo_t &CNEOBaseCombatWeapon::GetSpreadInfo()
 	return m_weaponHandling.spreadInfo[0];
 }
 
+extern ConVar sv_neo_aim_sway_kick_scale;
+extern ConVar sv_neo_aim_sway_hip_spread;
+
+// Usual kick row, for weapons that have none on master
+static const WeaponKickInfo_t AIM_SWAY_FALLBACK_KICK = {0.25f, 0.5f, -0.6f, 0.6f};
+static constexpr float AIM_SWAY_KICK_LEVEL_REF = 0.375f;
+static constexpr float AIM_SWAY_KICK_LEVEL_MIN = 0.5f;
+static constexpr float AIM_SWAY_KICK_LEVEL_MAX = 1.5f;
+
+struct AimSwayKickGain_t
+{
+	NEO_WEP_BITS_UNDERLYING_TYPE weaponBits;
+	float aimGain;		// kick velocity, deg/s per degree of the kick row
+	float hipGain;
+	float crouchGain;	// multiplier while crouched and still
+};
+
+// Fitted so the spray after the first shots matches master's spread
+// (proposals/0101-aim-sway-experiment/tools/sway_sim.py). Slow semi-autos get a large kick
+// because their master spread comes from the cone growing between taps.
+static const AimSwayKickGain_t AIM_SWAY_KICK_GAINS[] = {
+	{NEO_WEP_MX | NEO_WEP_MX_S, 27.0f, 49.0f, 2.16f},
+	{NEO_WEP_ZR68_C, 26.0f, 46.0f, 2.09f},
+	{NEO_WEP_ZR68_S, 30.0f, 57.0f, 2.17f},
+	{NEO_WEP_M41 | NEO_WEP_M41_S, 27.0f, 57.0f, 2.63f},
+	{NEO_WEP_JITTE | NEO_WEP_JITTE_S, 25.0f, 50.0f, 2.15f},
+	{NEO_WEP_SRM | NEO_WEP_SRM_S, 28.0f, 40.0f, 2.03f},
+	{NEO_WEP_SMAC, 32.0f, 46.0f, 2.12f},
+	{NEO_WEP_MPN | NEO_WEP_MPN_S, 27.0f, 41.0f, 2.04f},
+	{NEO_WEP_PZ, 20.0f, 37.0f, 2.18f},
+	{NEO_WEP_MILSO, 44.0f, 69.0f, 4.89f},
+	{NEO_WEP_TACHI, 36.0f, 45.0f, 2.28f},
+	{NEO_WEP_KYLA, 105.0f, 158.0f, 0.27f},
+	{NEO_WEP_AA13, 29.0f, 29.0f, 1.83f},
+	{NEO_WEP_ZR68_L, 82.0f, 20.0f, 1.0f},
+	{NEO_WEP_M41_L, 124.0f, 20.0f, 1.0f},
+};
+static constexpr AimSwayKickGain_t AIM_SWAY_DEFAULT_GAIN = {0, 20.0f, 20.0f, 1.83f};
+
+static const AimSwayKickGain_t &GetAimSwayKickGain(NEO_WEP_BITS_UNDERLYING_TYPE weaponBits)
+{
+	for (const auto &gain : AIM_SWAY_KICK_GAINS)
+	{
+		if (gain.weaponBits & weaponBits)
+		{
+			return gain;
+		}
+	}
+
+	return AIM_SWAY_DEFAULT_GAIN;
+}
+
+NeoAimClass_e CNEOBaseCombatWeapon::GetAimClass() const
+{
+	const auto bits = GetNeoWepBits();
+	if (bits & (NEO_WEP_MX | NEO_WEP_MX_S | NEO_WEP_ZR68_C | NEO_WEP_ZR68_S | NEO_WEP_M41 | NEO_WEP_M41_S))
+	{
+		return NEO_AIM_CLASS_RIFLE;
+	}
+
+	if (bits & (NEO_WEP_AA13 | NEO_WEP_SUPA7))
+	{
+		return NEO_AIM_CLASS_SHOTGUN;
+	}
+
+	if (bits & NEO_WEP_SCOPEDWEAPON)
+	{
+		return NEO_AIM_CLASS_SCOPED;
+	}
+
+	return NEO_AIM_CLASS_STEADY;
+}
+
+static const WeaponKickInfo_t &GetAimSwayKickRow(const WeaponKickInfo_t &kickInfo)
+{
+	const bool bNoKick = kickInfo.minX == 0.0f && kickInfo.maxX == 0.0f;
+	return bNoKick ? AIM_SWAY_FALLBACK_KICK : kickInfo;
+}
+
+float CNEOBaseCombatWeapon::GetAimKickLevel() const
+{
+	const auto &kick = GetAimSwayKickRow(m_weaponHandling.kickInfo);
+	const float level = 0.5f * (fabsf(kick.minX) + fabsf(kick.maxX)) / AIM_SWAY_KICK_LEVEL_REF;
+	return clamp(level, AIM_SWAY_KICK_LEVEL_MIN, AIM_SWAY_KICK_LEVEL_MAX);
+}
+
 const Vector &CNEOBaseCombatWeapon::GetBulletSpread(void)
 {
 	auto pOwner = ToNEOPlayer(GetOwner());
@@ -936,6 +1022,29 @@ const Vector &CNEOBaseCombatWeapon::GetBulletSpread(void)
 	// We lerp from very accurate to inaccurate over time
 	static Vector cone;
 	const auto& weaponSpread = GetSpreadInfo();
+
+	if (pOwner && pOwner->UsesAimSway())
+	{
+		const bool bAim = pOwner->IsInAim();
+		switch (GetAimClass())
+		{
+		case NEO_AIM_CLASS_RIFLE:
+			cone = (bAim || !sv_neo_aim_sway_hip_spread.GetBool()) ? vec3_origin : weaponSpread.minSpreadHip;
+			return cone;
+		case NEO_AIM_CLASS_STEADY:
+			cone = bAim ? weaponSpread.minSpreadAim : weaponSpread.minSpreadHip;
+			return cone;
+		case NEO_AIM_CLASS_SCOPED:
+			if (bAim)
+			{
+				cone = vec3_origin;
+				return cone;
+			}
+			break;
+		case NEO_AIM_CLASS_SHOTGUN:
+			break;
+		}
+	}
 	if (pOwner && pOwner->IsInAim())
 	{
 		VectorLerp(
@@ -967,6 +1076,13 @@ void CNEOBaseCombatWeapon::AddViewKick()
 		return;
 	}
 
+	if (owner->UsesAimSway())
+	{
+		AddAimSwayKick(owner);
+		AddRecoil(owner);
+		return;
+	}
+
 	// Reset any existing viewkick so it doesn't accumulate
 	// TODO: Resetting viewpunch here doesn't just affect viewkick, but also aimpunch.
 	// This if-check is a temporary workaround until we can separate the two.
@@ -988,7 +1104,31 @@ void CNEOBaseCombatWeapon::AddViewKick()
 	viewPunch.z = 0;
 
 	owner->ViewPunch(viewPunch);
+	AddRecoil(owner);
+}
 
+void CNEOBaseCombatWeapon::AddAimSwayKick(CNEO_Player *pOwner)
+{
+	const auto &kick = GetAimSwayKickRow(m_weaponHandling.kickInfo);
+	const auto &gains = GetAimSwayKickGain(GetNeoWepBits());
+
+	// Every shot kicks up, whatever the sign of master's row
+	const float up = fabsf(SharedRandomFloat(m_weaponSeeds.punchX, kick.minX, kick.maxX));
+	const float yaw = SharedRandomFloat(m_weaponSeeds.punchY, kick.minY, kick.maxY);
+
+	float gain = pOwner->IsInAim() ? gains.aimGain : gains.hipGain;
+	gain *= sv_neo_aim_sway_kick_scale.GetFloat();
+	if (pOwner->GetFlags() & FL_DUCKING)
+	{
+		const float still = 1.0f - clamp(pOwner->GetAbsVelocity().Length2D() / NEO_SWAY_STILL_SPEED, 0.0f, 1.0f);
+		gain *= Lerp(still, NEO_SWAY_CROUCH_MOVE_KICK, gains.crouchGain);
+	}
+
+	pOwner->AddAimKickVelocity(-up * gain, yaw * gain);
+}
+
+void CNEOBaseCombatWeapon::AddRecoil(CNEO_Player *owner)
+{
 	#ifdef CLIENT_DLL
 
 	if (!prediction->IsFirstTimePredicted())

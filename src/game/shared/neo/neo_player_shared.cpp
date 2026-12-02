@@ -1337,6 +1337,14 @@ void CNEO_Player::ResetAimSway()
 	m_flAimSwayPhase = 0.0f;
 }
 
+void CNEO_Player::AddAimKickVelocity(float flPitch, float flYaw)
+{
+	Vector vel = m_vecAimKickVel;
+	vel.x += flPitch;
+	vel.y += flYaw;
+	m_vecAimKickVel = vel;
+}
+
 void CNEO_Player::UpdateAimSway()
 {
 	if (!UsesAimSway() || !IsAlive() || IsObserver())
@@ -1351,17 +1359,32 @@ void CNEO_Player::UpdateAimSway()
 	const bool ducked = (GetFlags() & FL_DUCKING) != 0;
 	const float timeScale = ducked ? 1.0f + (NEO_SWAY_CROUCH_RECOVERY - 1.0f) * still : 1.0f;
 
+	// A weapon with more kick on master swings back faster and overshoots more
+	const auto *pWeapon = static_cast<CNEOBaseCombatWeapon *>(GetActiveWeapon());
+	const float level = pWeapon ? pWeapon->GetAimKickLevel() : 1.0f;
+
 	// Underdamped spring: the decay rate sets the recovery time, the swing sets the overshoot
 	const float decayRate = 0.5f * NEO_SWAY_DAMPING * timeScale;
-	const float swing = NEO_SWAY_FREQ * timeScale;
+	const float swing = NEO_SWAY_FREQ * level * timeScale;
 	const float stiffness = decayRate * decayRate + swing * swing;
 	const float damping = 2.0f * decayRate;
 
 	Vector kick = m_vecAimKick;
 	Vector vel = m_vecAimKickVel;
+
+	// The wander scales with the offset, so the aim is exactly still at rest.
+	// Without a usercmd seed there is nothing both sides agree on, so no wander.
+	Vector noise = vec3_origin;
+	if (CBaseEntity::GetPredictionRandomSeed() != -1)
+	{
+		const float noiseScale = NEO_SWAY_ERRATIC * sv_neo_aim_sway_erratic_scale.GetFloat() * level * stiffness * kick.Length2D();
+		noise.x = noiseScale * SharedRandomFloat("neoswayp", -1.0f, 1.0f);
+		noise.y = noiseScale * SharedRandomFloat("neoswayy", -1.0f, 1.0f);
+	}
+
 	kick += vel * dt;
 	vel *= MAX(0.0f, 1.0f - damping * dt);
-	vel -= kick * (stiffness * dt);
+	vel += (noise - kick * stiffness) * dt;
 
 	if (kick.LengthSqr() <= NEO_SWAY_REST_SQR && vel.LengthSqr() <= NEO_SWAY_REST_SQR)
 	{

@@ -59,6 +59,10 @@ static constexpr float NEO_SWAY_CROUCH_RECOVERY = 1.70f;
 // Below this 2D speed a crouched player counts as still for the faster crouch recovery
 static constexpr float NEO_SWAY_STILL_SPEED = 40.0f;
 static constexpr float NEO_SWAY_MAX_KICK = 8.0f;
+// Kick multiplier while crouched and moving: slightly more than standing
+static constexpr float NEO_SWAY_CROUCH_MOVE_KICK = 1.15f;
+// Random wander while the aim returns, relative to the spring force at the current offset
+static constexpr float NEO_SWAY_ERRATIC = 0.6f;
 // Same snap to rest as the view punch spring
 static constexpr float NEO_SWAY_REST_SQR = 0.001f;
 static constexpr float NEO_SWAY_PRED_TOLERANCE = 0.01f;

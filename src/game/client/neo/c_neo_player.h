@@ -185,6 +185,7 @@ public:
 	QAngle GetAimOffset() const;
 	void UpdateAimSway();
 	void ResetAimSway();
+	void AddAimKickVelocity(float flPitch, float flYaw);
 
 	const char *InternalGetNeoPlayerName() const;
 	const char *GetNeoPlayerName() const;

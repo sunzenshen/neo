@@ -61,6 +61,15 @@ struct WeaponKickInfo_t {
 	float maxY;
 };
 
+// How the aim sway experiment treats a weapon's cone
+enum NeoAimClass_e
+{
+	NEO_AIM_CLASS_RIFLE,	// No cone when aimed; the minimum hip cone at hip
+	NEO_AIM_CLASS_STEADY,	// The minimum cone of the hip or aim pair, no growth
+	NEO_AIM_CLASS_SHOTGUN,	// Master's cone
+	NEO_AIM_CLASS_SCOPED,	// No cone in the scope; master's cone at hip
+};
+
 struct WeaponRecoilInfo_t {
 	float hipFactor;
 	float adsFactor;
@@ -244,6 +253,15 @@ public:
 	virtual const Vector& GetBulletSpread(void) override;
 	virtual const WeaponSpreadInfo_t& GetSpreadInfo(void);
 	virtual void AddViewKick(void) override;
+
+	NeoAimClass_e GetAimClass() const;
+	float GetAimKickLevel() const;
+
+private:
+	void AddAimSwayKick(CNEO_Player *pOwner);
+	void AddRecoil(CNEO_Player *owner);
+
+public:
 
 	virtual bool CanBePickedUpByClass(int classId);
 	virtual bool CanDrop(void);
