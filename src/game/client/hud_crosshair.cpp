@@ -403,6 +403,12 @@ static bool GetTrueAimPosition(C_NEO_Player *pPlayer, const Vector2D &vecCenter,
 	return true;
 }
 
+bool CHudCrosshair::IsTrueAimDrawn()
+{
+	// The view is set up before the HUD paints, so it follows the previous frame's crosshair
+	return gpGlobals->framecount - s_iTrueAimFrame <= 1;
+}
+
 void CHudCrosshair::resetPlayersCrosshair()
 {
 	V_memset(m_szLocalStrPlayerCrosshair, 0, sizeof(m_szLocalStrPlayerCrosshair));
@@ -614,8 +620,8 @@ void CHudCrosshair::Paint( void )
 #ifdef NEO
 	// Scoped weapons have no view kick, so their overlay already marks the shot.
 	const bool bTrueAim = !(bIsScopedWep && pPlayer->m_bInAim) && !bHideCrosshair &&
-		pPlayer->IsLocalPlayer() && pPlayer->IsAlive() && !pPlayer->IsObserver() &&
-		C_BasePlayer::LocalPlayerInFirstPersonView() && pPlayer->entindex() == render->GetViewEntity() && !UseVR();
+		pPlayer->IsLocalPlayer() && pPlayer->IsAlive() &&
+		C_BasePlayer::LocalPlayerInFirstPersonView() && !UseVR();
 	Vector2D vecCenter(0.0f, 0.0f);
 	if (bTrueAim)
 	{
@@ -623,10 +629,16 @@ void CHudCrosshair::Paint( void )
 		GetHudSize(screenWidth, screenHeight);
 		vecCenter.Init(screenWidth * 0.5f, screenHeight * 0.5f);
 
-		Vector2D vecAim = vecCenter;
-		bHideCrosshair = !GetTrueAimPosition(pPlayer, vecCenter, vecAim);
-		iX = RoundFloatToInt(vecAim.x);
-		iY = RoundFloatToInt(vecAim.y);
+		// Without a true-aim crosshair last frame, this frame's view already shows the kick
+		if (IsTrueAimDrawn())
+		{
+			Vector2D vecAim = vecCenter;
+			bHideCrosshair = !GetTrueAimPosition(pPlayer, vecCenter, vecAim);
+			iX = RoundFloatToInt(vecAim.x);
+			iY = RoundFloatToInt(vecAim.y);
+		}
+
+		s_iTrueAimFrame = gpGlobals->framecount;
 	}
 #endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)

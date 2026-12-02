@@ -60,6 +60,7 @@
 #else
 #include "neo_predicted_viewmodel.h"
 #include "c_neo_player.h"
+#include "hud_crosshair.h"
 #endif
 #endif
 
@@ -1716,8 +1717,15 @@ void CBasePlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& f
 	CalcViewRoll( eyeAngles );
 
 #if defined NEO && defined CLIENT_DLL
-	// Apply kick to the crosshair only
-	eyeAngles[ROLL] += m_Local.m_vecPunchAngle[ROLL];
+	// A true-aim crosshair shows the pitch and yaw kick; roll stays on the view
+	if (CHudCrosshair::IsTrueAimDrawn())
+	{
+		eyeAngles[ROLL] += m_Local.m_vecPunchAngle[ROLL];
+	}
+	else
+	{
+		VectorAdd(eyeAngles, m_Local.m_vecPunchAngle, eyeAngles);
+	}
 #else
 	// Apply punch angle
 	VectorAdd( eyeAngles, m_Local.m_vecPunchAngle, eyeAngles );
