@@ -675,7 +675,7 @@ void NeoSettingsRestore(NeoSettings *ns, const NeoSettings::Keys::Flags flagsKey
 			ResetCrosshairToDefault(&pCrosshair->info, &pCrosshair->aeHipfireOpts);
 		}
 		pCrosshair->bEnabled = cvr->crosshair.GetBool();
-		pCrosshair->bReferenceDot = cvr->cl_neo_crosshair_reference_dot.GetBool();
+		pCrosshair->bTrueAimDot = cvr->cl_neo_crosshair_true_aim_dot.GetBool();
 		pCrosshair->bPreviewDynamicAccuracy = false;
 		pCrosshair->eClipboardInfo = XHAIREXPORTNOTIFY_NONE;
 		pCrosshair->bNetworkCrosshair = cvr->cl_neo_crosshair_network.GetBool();
@@ -947,7 +947,7 @@ void NeoSettingsSave(const NeoSettings *ns)
 		char szSequence[NEO_XHAIR_SEQMAX];
 		ExportCrosshair(const_cast<CrosshairInfo *>(&pCrosshair->info), szSequence);
 		cvr->crosshair.SetValue(pCrosshair->bEnabled);
-		cvr->cl_neo_crosshair_reference_dot.SetValue(pCrosshair->bReferenceDot);
+		cvr->cl_neo_crosshair_true_aim_dot.SetValue(pCrosshair->bTrueAimDot);
 		cvr->cl_neo_crosshair.SetValue(szSequence);
 		cvr->cl_neo_crosshair_network.SetValue(pCrosshair->bNetworkCrosshair);
 		cvr->cl_neo_crosshair_scope_inaccuracy.SetValue(pCrosshair->bInaccuracyInScope);
@@ -1386,11 +1386,11 @@ void NeoSettings_Video(NeoSettings *ns)
 void NeoSettings_Crosshair(NeoSettings *ns)
 {
 	static constexpr int IENABLE_ROWS = 1;
-	static constexpr int IREFDOT_ROWS = 1;
+	static constexpr int ITRUEAIMDOT_ROWS = 1;
 	static constexpr int IVIEW_ROWS = 5;
 	static constexpr int IMISC_ROWS = 4;
 	NeoSettings::Crosshair *pCrosshair = &ns->crosshair;
-	const int iEnableRows = IENABLE_ROWS + (pCrosshair->bEnabled ? IREFDOT_ROWS : 0);
+	const int iEnableRows = IENABLE_ROWS + (pCrosshair->bEnabled ? ITRUEAIMDOT_ROWS : 0);
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
 	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * iEnableRows;
@@ -1400,7 +1400,7 @@ void NeoSettings_Crosshair(NeoSettings *ns)
 		NeoUI::RingBoxBool(L"Crosshair", &pCrosshair->bEnabled);
 		if (pCrosshair->bEnabled)
 		{
-			NeoUI::RingBoxBool(L"Reference dot", &pCrosshair->bReferenceDot);
+			NeoUI::RingBoxBool(L"True aim dot", &pCrosshair->bTrueAimDot);
 		}
 	}
 	NeoUI::EndSection();

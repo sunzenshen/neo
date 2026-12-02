@@ -68,8 +68,8 @@ void CVGlobal_NeoClCrosshair(IConVar *var, [[maybe_unused]] const char *pOldStri
 
 ConVar cl_neo_crosshair_scope_inaccuracy("cl_neo_crosshair_scope_inaccuracy", "1", FCVAR_ARCHIVE, "Show the player's inaccuracy when scoped", true, 0, true, 1);
 ConVar cl_neo_crosshair_friendly_fire_warning("cl_neo_crosshair_friendly_fire_warning", "1", FCVAR_ARCHIVE, "Replace crosshair with friendly fire warning where applicable", true, 0, true, 1);
-ConVar cl_neo_crosshair_reference_dot("cl_neo_crosshair_reference_dot", "1", FCVAR_ARCHIVE,
-	"Draw a fixed reference dot at the screen center",
+ConVar cl_neo_crosshair_true_aim_dot("cl_neo_crosshair_true_aim_dot", "1", FCVAR_ARCHIVE,
+	"Draw a dot where the next shot goes; when off, the view shows the weapon kick",
 	true, 0, true, 1);
 #endif
 
@@ -376,6 +376,9 @@ ConVar cl_neo_scope_restrict_to_rectangle("cl_neo_scope_restrict_to_rectangle", 
 
 #ifdef NEO
 
+static constexpr float TRUE_AIM_DOT_MIN_KICK = 0.05f; // degrees
+static constexpr int TRUE_AIM_DOT_HALF_SIZE = 1;
+
 static bool GetTrueAimPosition(C_NEO_Player *pPlayer, const Vector2D &vecCenter, Vector2D &vecPosition)
 {
 	const CViewSetup &viewSetup = *view->GetViewSetup();
@@ -405,7 +408,7 @@ static bool GetTrueAimPosition(C_NEO_Player *pPlayer, const Vector2D &vecCenter,
 
 bool CHudCrosshair::IsTrueAimDrawn()
 {
-	// The view is set up before the HUD paints, so it follows the previous frame's crosshair
+	// The view is set up before the HUD paints, so it follows the previous frame's dot
 	return gpGlobals->framecount - s_iTrueAimFrame <= 1;
 }
 
@@ -583,7 +586,7 @@ void CHudCrosshair::Paint( void )
 
 	bool bHideCrosshair = (NEORules() && NEORules()->GetHiddenHudElements() & NEO_HUD_ELEMENT_CROSSHAIR);
 #ifdef NEO
-	bool bHideTrueAim = bHideCrosshair;
+	const bool bHideTrueAim = bHideCrosshair;
 #endif // NEO
 
 	ENeoCrosshairWep eNeoXHairWep = CROSSHAIR_WEP_DEFAULT;
@@ -603,7 +606,6 @@ void CHudCrosshair::Paint( void )
 		if (NeoAdsHideCrosshair(pWeapon->GetNEOWpnData(), pNeoPlayer->m_bInAim, pNeoPlayer->IsCloaked()))
 		{
 			bHideCrosshair = true;
-			bHideTrueAim = true;
 		}
 #endif // NEO
 	}
@@ -623,11 +625,11 @@ void CHudCrosshair::Paint( void )
 
 #ifdef NEO
 	// Scoped weapons have no view kick
-	const bool bTrueAim = cl_neo_crosshair_reference_dot.GetBool() &&
+	const bool bTrueAim = cl_neo_crosshair_true_aim_dot.GetBool() &&
 		!(bIsScopedWep && pPlayer->m_bInAim) && !bHideTrueAim &&
 		pPlayer->IsLocalPlayer() && pPlayer->IsAlive() &&
 		C_BasePlayer::LocalPlayerInFirstPersonView() && !UseVR();
-	bool bDrawTrueAim = false;
+	bool bShowTrueAim = false;
 	Vector2D vecTrueAim(0.0f, 0.0f);
 	if (bTrueAim)
 	{
@@ -636,8 +638,8 @@ void CHudCrosshair::Paint( void )
 		const Vector2D vecCenter(screenWidth * 0.5f, screenHeight * 0.5f);
 		vecTrueAim = vecCenter;
 
-		// Without a true-aim crosshair last frame, this frame's view already shows the kick
-		bDrawTrueAim = !IsTrueAimDrawn() || GetTrueAimPosition(pPlayer, vecCenter, vecTrueAim);
+		// Without the dot last frame, this frame's view already shows the kick
+		bShowTrueAim = !IsTrueAimDrawn() || GetTrueAimPosition(pPlayer, vecCenter, vecTrueAim);
 	}
 #endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)
@@ -719,14 +721,20 @@ void CHudCrosshair::Paint( void )
 	}
 
 #ifdef NEO
-	if (bDrawTrueAim)
+	if (bShowTrueAim)
 	{
-		// The center pixel hides under the default and alternative crosshairs until the crosshair is kicked
-		const int iDotX = RoundFloatToInt(vecTrueAim.x);
-		const int iDotY = RoundFloatToInt(vecTrueAim.y);
-		surface()->DrawSetColor(crh->color);
-		surface()->DrawFilledRect(iDotX, iDotY, iDotX + 1, iDotY + 1);
 		s_iTrueAimFrame = gpGlobals->framecount;
+
+		// The dot shows only while weapon kick moves the aim
+		const QAngle &angPunch = pPlayer->GetPunchAngle();
+		if (Vector2D(angPunch.x, angPunch.y).Length() >= TRUE_AIM_DOT_MIN_KICK)
+		{
+			const int iDotX = RoundFloatToInt(vecTrueAim.x);
+			const int iDotY = RoundFloatToInt(vecTrueAim.y);
+			surface()->DrawSetColor(crh->color);
+			surface()->DrawFilledRect(iDotX - TRUE_AIM_DOT_HALF_SIZE, iDotY - TRUE_AIM_DOT_HALF_SIZE,
+				iDotX + TRUE_AIM_DOT_HALF_SIZE + 1, iDotY + TRUE_AIM_DOT_HALF_SIZE + 1);
+		}
 	}
 #endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)

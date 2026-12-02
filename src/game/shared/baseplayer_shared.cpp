@@ -1717,7 +1717,7 @@ void CBasePlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& f
 	CalcViewRoll( eyeAngles );
 
 #if defined NEO && defined CLIENT_DLL
-	// A true-aim crosshair shows the pitch and yaw kick; roll stays on the view
+	// The true-aim dot shows the pitch and yaw kick; roll stays on the view
 	if (CHudCrosshair::IsTrueAimDrawn())
 	{
 		eyeAngles[ROLL] += m_Local.m_vecPunchAngle[ROLL];
