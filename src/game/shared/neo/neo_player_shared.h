@@ -53,9 +53,12 @@ static_assert(NEO_MIN_SPRINT_MODIFIER > 1.f, "Sprinting must be faster than runn
 // Aim sway: a spring that carries the weapon kick away from the crosshair center and back.
 // The damping and the crouch time scale make one kick settle in the time master's spread
 // takes to recover from one shot (proposals/0101-aim-sway-experiment/tools/sway_sim.py).
-static constexpr float NEO_SWAY_DAMPING = 8.72f;
+static constexpr float NEO_SWAY_DAMPING = 9.25f;
 static constexpr float NEO_SWAY_FREQ = 6.69f;
-static constexpr float NEO_SWAY_CROUCH_RECOVERY = 1.70f;
+static constexpr float NEO_SWAY_CROUCH_RECOVERY = 2.08f;
+// The rest point of the spring moves with sustained fire, so a burst follows master's mean path
+// instead of climbing; it returns to center at this rate, per second
+static constexpr float NEO_SWAY_HOLD_RATE = 8.0f;
 // Below this 2D speed a crouched player counts as still for the faster crouch recovery
 static constexpr float NEO_SWAY_STILL_SPEED = 40.0f;
 static constexpr float NEO_SWAY_MAX_KICK = 8.0f;

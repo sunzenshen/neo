@@ -944,29 +944,32 @@ struct AimSwayKickGain_t
 	float aimGain;		// kick velocity, deg/s per degree of the kick row
 	float hipGain;
 	float crouchGain;	// multiplier while crouched and still
+	float damping;		// spring damping, sets the single-shot recovery time
+	float crouchRecovery;	// spring time scale while crouched and still
+	float masterPath;	// master's mean pitch during sustained fire, degrees, positive down
 };
 
-// Fitted so the spray after the first shots matches master's spread
-// (proposals/0101-aim-sway-experiment/tools/sway_sim.py). Slow semi-autos get a large kick
-// because their master spread comes from the cone growing between taps.
+// Fitted so the spray after the first shots, the single-shot recovery time and the mean path of a
+// burst match master's (proposals/0101-aim-sway-experiment/tools/sway_sim.py). Slow semi-autos get a
+// large kick because their master spread comes from the cone growing between taps.
 static const AimSwayKickGain_t AIM_SWAY_KICK_GAINS[] = {
-	{NEO_WEP_MX | NEO_WEP_MX_S, 27.0f, 49.0f, 2.16f},
-	{NEO_WEP_ZR68_C, 26.0f, 46.0f, 2.09f},
-	{NEO_WEP_ZR68_S, 30.0f, 57.0f, 2.17f},
-	{NEO_WEP_M41 | NEO_WEP_M41_S, 27.0f, 57.0f, 2.63f},
-	{NEO_WEP_JITTE | NEO_WEP_JITTE_S, 25.0f, 50.0f, 2.15f},
-	{NEO_WEP_SRM | NEO_WEP_SRM_S, 28.0f, 40.0f, 2.03f},
-	{NEO_WEP_SMAC, 32.0f, 46.0f, 2.12f},
-	{NEO_WEP_MPN | NEO_WEP_MPN_S, 27.0f, 41.0f, 2.04f},
-	{NEO_WEP_PZ, 20.0f, 37.0f, 2.18f},
-	{NEO_WEP_MILSO, 44.0f, 69.0f, 4.89f},
-	{NEO_WEP_TACHI, 36.0f, 45.0f, 2.28f},
-	{NEO_WEP_KYLA, 105.0f, 158.0f, 0.27f},
-	{NEO_WEP_AA13, 29.0f, 29.0f, 1.83f},
-	{NEO_WEP_ZR68_L, 82.0f, 20.0f, 1.0f},
-	{NEO_WEP_M41_L, 124.0f, 20.0f, 1.0f},
+	{NEO_WEP_MX | NEO_WEP_MX_S, 29.1f, 52.0f, 3.43f, 9.25f, 2.08f, 0.51f},
+	{NEO_WEP_ZR68_C, 27.1f, 48.7f, 3.11f, 9.25f, 2.08f, 0.49f},
+	{NEO_WEP_ZR68_S, 66.0f, 125.8f, 5.87f, 17.21f, 2.35f, 0.28f},
+	{NEO_WEP_M41 | NEO_WEP_M41_S, 29.0f, 60.9f, 6.02f, 9.25f, 2.08f, 0.02f},
+	{NEO_WEP_JITTE | NEO_WEP_JITTE_S, 26.7f, 52.8f, 3.21f, 9.25f, 2.08f, -0.44f},
+	{NEO_WEP_SRM | NEO_WEP_SRM_S, 28.9f, 42.0f, 2.81f, 9.25f, 2.08f, 0.43f},
+	{NEO_WEP_SMAC, 33.8f, 48.7f, 3.15f, 9.25f, 2.08f, 0.50f},
+	{NEO_WEP_MPN | NEO_WEP_MPN_S, 28.9f, 43.8f, 2.91f, 9.25f, 2.08f, 0.03f},
+	{NEO_WEP_PZ, 20.8f, 39.4f, 3.25f, 9.25f, 2.08f, 0.48f},
+	{NEO_WEP_MILSO, 47.2f, 74.2f, 8.0f, 9.25f, 2.08f, 0.42f},
+	{NEO_WEP_TACHI, 38.1f, 48.2f, 3.95f, 9.25f, 2.08f, 0.52f},
+	{NEO_WEP_KYLA, 114.2f, 171.3f, 0.45f, 9.25f, 2.08f, 0.02f},
+	{NEO_WEP_AA13, 31.8f, 31.8f, 1.83f, 9.25f, 2.08f, 0.19f},
+	{NEO_WEP_ZR68_L, 90.2f, 78.2f, 1.0f, 9.25f, 2.08f, 0.0f},
+	{NEO_WEP_M41_L, 135.2f, 78.2f, 1.0f, 9.25f, 2.08f, 0.0f},
 };
-static constexpr AimSwayKickGain_t AIM_SWAY_DEFAULT_GAIN = {0, 20.0f, 20.0f, 1.83f};
+static constexpr AimSwayKickGain_t AIM_SWAY_DEFAULT_GAIN = {0, 20.0f, 20.0f, 1.83f, 9.25f, 2.08f, 0.0f};
 
 static const AimSwayKickGain_t &GetAimSwayKickGain(NEO_WEP_BITS_UNDERLYING_TYPE weaponBits)
 {
@@ -1006,6 +1009,13 @@ static const WeaponKickInfo_t &GetAimSwayKickRow(const WeaponKickInfo_t &kickInf
 {
 	const bool bNoKick = kickInfo.minX == 0.0f && kickInfo.maxX == 0.0f;
 	return bNoKick ? AIM_SWAY_FALLBACK_KICK : kickInfo;
+}
+
+void CNEOBaseCombatWeapon::GetAimSwaySpring(float &flDamping, float &flCrouchRecovery) const
+{
+	const auto &gains = GetAimSwayKickGain(GetNeoWepBits());
+	flDamping = gains.damping;
+	flCrouchRecovery = gains.crouchRecovery;
 }
 
 float CNEOBaseCombatWeapon::GetAimKickLevel() const
@@ -1124,7 +1134,7 @@ void CNEOBaseCombatWeapon::AddAimSwayKick(CNEO_Player *pOwner)
 		gain *= Lerp(still, NEO_SWAY_CROUCH_MOVE_KICK, gains.crouchGain);
 	}
 
-	pOwner->AddAimKickVelocity(-up * gain, yaw * gain);
+	pOwner->AddAimKick(-up * gain, yaw * gain, GetFireRate() * gains.masterPath);
 }
 
 void CNEOBaseCombatWeapon::AddRecoil(CNEO_Player *owner)

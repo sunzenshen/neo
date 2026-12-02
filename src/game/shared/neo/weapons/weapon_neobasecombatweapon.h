@@ -256,6 +256,7 @@ public:
 
 	NeoAimClass_e GetAimClass() const;
 	float GetAimKickLevel() const;
+	void GetAimSwaySpring(float &flDamping, float &flCrouchRecovery) const;
 
 private:
 	void AddAimSwayKick(CNEO_Player *pOwner);

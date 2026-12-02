@@ -201,7 +201,12 @@ public:
 	QAngle GetAimOffset() const;
 	void UpdateAimSway();
 	void ResetAimSway();
-	void AddAimKickVelocity(float flPitch, float flYaw);
+	void AddAimKick(float flPitchVel, float flYawVel, float flPathStep);
+
+private:
+	void GetAimSwaySpring(float &flStiffness, float &flDamping, float &flLevel) const;
+
+public:
 
 	using BaseClass::GetAutoaimVector;
 	Vector GetAutoaimVector(float flScale) override;
@@ -308,6 +313,7 @@ private:
 public:
 	CNetworkVector(m_vecAimKick);
 	CNetworkVector(m_vecAimKickVel);
+	CNetworkVar(float, m_flAimKickHold);
 	CNetworkVar(float, m_flAimSwayAmp);
 	CNetworkVar(float, m_flAimSwayPhase);
 

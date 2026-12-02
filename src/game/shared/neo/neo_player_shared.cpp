@@ -1333,16 +1333,47 @@ void CNEO_Player::ResetAimSway()
 {
 	m_vecAimKick.GetForModify().Init();
 	m_vecAimKickVel.GetForModify().Init();
+	m_flAimKickHold = 0.0f;
 	m_flAimSwayAmp = 0.0f;
 	m_flAimSwayPhase = 0.0f;
 }
 
-void CNEO_Player::AddAimKickVelocity(float flPitch, float flYaw)
+// Spring coefficients for the current weapon and stance
+void CNEO_Player::GetAimSwaySpring(float &flStiffness, float &flDamping, float &flLevel) const
+{
+	const auto *pWeapon = static_cast<CNEOBaseCombatWeapon *>(GetActiveWeapon());
+	float springDamping = NEO_SWAY_DAMPING;
+	float crouchRecovery = NEO_SWAY_CROUCH_RECOVERY;
+	flLevel = 1.0f;
+	if (pWeapon)
+	{
+		pWeapon->GetAimSwaySpring(springDamping, crouchRecovery);
+		flLevel = pWeapon->GetAimKickLevel();
+	}
+
+	const float still = 1.0f - clamp(GetAbsVelocity().Length2D() / NEO_SWAY_STILL_SPEED, 0.0f, 1.0f);
+	const bool ducked = (GetFlags() & FL_DUCKING) != 0;
+	const float timeScale = ducked ? 1.0f + (crouchRecovery - 1.0f) * still : 1.0f;
+
+	// Underdamped spring: the decay rate sets the recovery time, the swing sets the overshoot.
+	// A weapon with more kick on master swings back faster and overshoots more.
+	const float decayRate = 0.5f * springDamping * timeScale;
+	const float swing = NEO_SWAY_FREQ * flLevel * timeScale;
+	flStiffness = decayRate * decayRate + swing * swing;
+	flDamping = 2.0f * decayRate;
+}
+
+void CNEO_Player::AddAimKick(float flPitchVel, float flYawVel, float flPathStep)
 {
 	Vector vel = m_vecAimKickVel;
-	vel.x += flPitch;
-	vel.y += flYaw;
+	vel.x += flPitchVel;
+	vel.y += flYawVel;
 	m_vecAimKickVel = vel;
+
+	// Move the rest point against the climb this kick will cause, plus a step along master's path
+	float stiffness, damping, level;
+	GetAimSwaySpring(stiffness, damping, level);
+	m_flAimKickHold = m_flAimKickHold + NEO_SWAY_HOLD_RATE * (-flPitchVel / stiffness + flPathStep);
 }
 
 void CNEO_Player::UpdateAimSway()
@@ -1354,46 +1385,39 @@ void CNEO_Player::UpdateAimSway()
 	}
 
 	const float dt = gpGlobals->frametime;
-	const float speed = GetAbsVelocity().Length2D();
-	const float still = 1.0f - clamp(speed / NEO_SWAY_STILL_SPEED, 0.0f, 1.0f);
-	const bool ducked = (GetFlags() & FL_DUCKING) != 0;
-	const float timeScale = ducked ? 1.0f + (NEO_SWAY_CROUCH_RECOVERY - 1.0f) * still : 1.0f;
-
-	// A weapon with more kick on master swings back faster and overshoots more
-	const auto *pWeapon = static_cast<CNEOBaseCombatWeapon *>(GetActiveWeapon());
-	const float level = pWeapon ? pWeapon->GetAimKickLevel() : 1.0f;
-
-	// Underdamped spring: the decay rate sets the recovery time, the swing sets the overshoot
-	const float decayRate = 0.5f * NEO_SWAY_DAMPING * timeScale;
-	const float swing = NEO_SWAY_FREQ * level * timeScale;
-	const float stiffness = decayRate * decayRate + swing * swing;
-	const float damping = 2.0f * decayRate;
+	float stiffness, damping, level;
+	GetAimSwaySpring(stiffness, damping, level);
 
 	Vector kick = m_vecAimKick;
 	Vector vel = m_vecAimKickVel;
+	float hold = m_flAimKickHold;
+	const Vector rest(hold, 0.0f, 0.0f);
 
 	// The wander scales with the offset, so the aim is exactly still at rest.
 	// Without a usercmd seed there is nothing both sides agree on, so no wander.
 	Vector noise = vec3_origin;
 	if (CBaseEntity::GetPredictionRandomSeed() != -1)
 	{
-		const float noiseScale = NEO_SWAY_ERRATIC * sv_neo_aim_sway_erratic_scale.GetFloat() * level * stiffness * kick.Length2D();
+		const float noiseScale = NEO_SWAY_ERRATIC * sv_neo_aim_sway_erratic_scale.GetFloat() * level * stiffness * (kick - rest).Length2D();
 		noise.x = noiseScale * SharedRandomFloat("neoswayp", -1.0f, 1.0f);
 		noise.y = noiseScale * SharedRandomFloat("neoswayy", -1.0f, 1.0f);
 	}
 
 	kick += vel * dt;
 	vel *= MAX(0.0f, 1.0f - damping * dt);
-	vel += (noise - kick * stiffness) * dt;
+	vel += (noise - (kick - rest) * stiffness) * dt;
+	hold *= MAX(0.0f, 1.0f - NEO_SWAY_HOLD_RATE * dt);
 
-	if (kick.LengthSqr() <= NEO_SWAY_REST_SQR && vel.LengthSqr() <= NEO_SWAY_REST_SQR)
+	if (kick.LengthSqr() <= NEO_SWAY_REST_SQR && vel.LengthSqr() <= NEO_SWAY_REST_SQR && hold * hold <= NEO_SWAY_REST_SQR)
 	{
 		kick.Init();
 		vel.Init();
+		hold = 0.0f;
 	}
 
 	kick.x = clamp(kick.x, -NEO_SWAY_MAX_KICK, NEO_SWAY_MAX_KICK);
 	kick.y = clamp(kick.y, -NEO_SWAY_MAX_KICK, NEO_SWAY_MAX_KICK);
 	m_vecAimKick = kick;
 	m_vecAimKickVel = vel;
+	m_flAimKickHold = hold;
 }
