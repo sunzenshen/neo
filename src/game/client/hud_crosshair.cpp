@@ -725,9 +725,9 @@ void CHudCrosshair::Paint( void )
 	{
 		s_iTrueAimFrame = gpGlobals->framecount;
 
-		// The dot shows only while weapon kick moves the aim
-		const QAngle &angPunch = pPlayer->GetPunchAngle();
-		if (Vector2D(angPunch.x, angPunch.y).Length() >= TRUE_AIM_DOT_MIN_KICK)
+		// The dot shows only while weapon kick or sway moves the aim
+		const QAngle angKick = pPlayer->GetPunchAngle() + pPlayer->GetAimOffset();
+		if (Vector2D(angKick.x, angKick.y).Length() >= TRUE_AIM_DOT_MIN_KICK)
 		{
 			const int iDotX = RoundFloatToInt(vecTrueAim.x);
 			const int iDotY = RoundFloatToInt(vecTrueAim.y);
