@@ -582,6 +582,9 @@ void CHudCrosshair::Paint( void )
 	}
 
 	bool bHideCrosshair = (NEORules() && NEORules()->GetHiddenHudElements() & NEO_HUD_ELEMENT_CROSSHAIR);
+#ifdef NEO
+	bool bHideTrueAim = bHideCrosshair;
+#endif // NEO
 
 	ENeoCrosshairWep eNeoXHairWep = CROSSHAIR_WEP_DEFAULT;
 	if (pWeapon)
@@ -600,6 +603,7 @@ void CHudCrosshair::Paint( void )
 		if (NeoAdsHideCrosshair(pWeapon->GetNEOWpnData(), pNeoPlayer->m_bInAim, pNeoPlayer->IsCloaked()))
 		{
 			bHideCrosshair = true;
+			bHideTrueAim = true;
 		}
 #endif // NEO
 	}
@@ -619,26 +623,21 @@ void CHudCrosshair::Paint( void )
 
 #ifdef NEO
 	// Scoped weapons have no view kick
-	const bool bTrueAim = !(bIsScopedWep && pPlayer->m_bInAim) && !bHideCrosshair &&
+	const bool bTrueAim = cl_neo_crosshair_reference_dot.GetBool() &&
+		!(bIsScopedWep && pPlayer->m_bInAim) && !bHideTrueAim &&
 		pPlayer->IsLocalPlayer() && pPlayer->IsAlive() &&
 		C_BasePlayer::LocalPlayerInFirstPersonView() && !UseVR();
-	Vector2D vecCenter(0.0f, 0.0f);
+	bool bDrawTrueAim = false;
+	Vector2D vecTrueAim(0.0f, 0.0f);
 	if (bTrueAim)
 	{
 		int screenWidth, screenHeight;
 		GetHudSize(screenWidth, screenHeight);
-		vecCenter.Init(screenWidth * 0.5f, screenHeight * 0.5f);
+		const Vector2D vecCenter(screenWidth * 0.5f, screenHeight * 0.5f);
+		vecTrueAim = vecCenter;
 
 		// Without a true-aim crosshair last frame, this frame's view already shows the kick
-		if (IsTrueAimDrawn())
-		{
-			Vector2D vecAim = vecCenter;
-			bHideCrosshair = !GetTrueAimPosition(pPlayer, vecCenter, vecAim);
-			iX = RoundFloatToInt(vecAim.x);
-			iY = RoundFloatToInt(vecAim.y);
-		}
-
-		s_iTrueAimFrame = gpGlobals->framecount;
+		bDrawTrueAim = !IsTrueAimDrawn() || GetTrueAimPosition(pPlayer, vecCenter, vecTrueAim);
 	}
 #endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)
@@ -720,13 +719,14 @@ void CHudCrosshair::Paint( void )
 	}
 
 #ifdef NEO
-	if (bTrueAim && cl_neo_crosshair_reference_dot.GetBool())
+	if (bDrawTrueAim)
 	{
 		// The center pixel hides under the default and alternative crosshairs until the crosshair is kicked
-		const int iCenterX = RoundFloatToInt(vecCenter.x);
-		const int iCenterY = RoundFloatToInt(vecCenter.y);
+		const int iDotX = RoundFloatToInt(vecTrueAim.x);
+		const int iDotY = RoundFloatToInt(vecTrueAim.y);
 		surface()->DrawSetColor(crh->color);
-		surface()->DrawFilledRect(iCenterX, iCenterY, iCenterX + 1, iCenterY + 1);
+		surface()->DrawFilledRect(iDotX, iDotY, iDotX + 1, iDotY + 1);
+		s_iTrueAimFrame = gpGlobals->framecount;
 	}
 #endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)
