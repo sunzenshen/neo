@@ -69,7 +69,7 @@ void CVGlobal_NeoClCrosshair(IConVar *var, [[maybe_unused]] const char *pOldStri
 ConVar cl_neo_crosshair_scope_inaccuracy("cl_neo_crosshair_scope_inaccuracy", "1", FCVAR_ARCHIVE, "Show the player's inaccuracy when scoped", true, 0, true, 1);
 ConVar cl_neo_crosshair_friendly_fire_warning("cl_neo_crosshair_friendly_fire_warning", "1", FCVAR_ARCHIVE, "Replace crosshair with friendly fire warning where applicable", true, 0, true, 1);
 ConVar cl_neo_crosshair_reference_dot("cl_neo_crosshair_reference_dot", "1", FCVAR_ARCHIVE,
-	"Draw a fixed dot at the screen center; the crosshair moves away from it with weapon kick",
+	"Draw a fixed reference dot at the screen center",
 	true, 0, true, 1);
 #endif
 
@@ -618,7 +618,7 @@ void CHudCrosshair::Paint( void )
 	}
 
 #ifdef NEO
-	// Scoped weapons have no view kick, so their overlay already marks the shot.
+	// Scoped weapons have no view kick
 	const bool bTrueAim = !(bIsScopedWep && pPlayer->m_bInAim) && !bHideCrosshair &&
 		pPlayer->IsLocalPlayer() && pPlayer->IsAlive() &&
 		C_BasePlayer::LocalPlayerInFirstPersonView() && !UseVR();
@@ -722,7 +722,7 @@ void CHudCrosshair::Paint( void )
 #ifdef NEO
 	if (bTrueAim && cl_neo_crosshair_reference_dot.GetBool())
 	{
-		// The center pixel hides under the crossing until the kick moves the crosshair
+		// The center pixel hides under the default and alternative crosshairs until the crosshair is kicked
 		const int iCenterX = RoundFloatToInt(vecCenter.x);
 		const int iCenterY = RoundFloatToInt(vecCenter.y);
 		surface()->DrawSetColor(crh->color);
