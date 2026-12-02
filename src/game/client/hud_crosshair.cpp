@@ -708,13 +708,13 @@ void CHudCrosshair::Paint( void )
 	}
 
 #ifdef NEO
-	static constexpr int IREFERENCE_DOT_SIZE = 1;
 	if (bTrueAim && cl_neo_crosshair_reference_dot.GetBool())
 	{
-		const CrosshairCenterDotRect dotRect = CenterDotRect(IREFERENCE_DOT_SIZE,
-				RoundFloatToInt(vecCenter.x), RoundFloatToInt(vecCenter.y));
+		// The center pixel hides under the crossing until the kick moves the crosshair
+		const int iCenterX = RoundFloatToInt(vecCenter.x);
+		const int iCenterY = RoundFloatToInt(vecCenter.y);
 		surface()->DrawSetColor(crh->color);
-		surface()->DrawFilledRect(dotRect.x0, dotRect.y0, dotRect.x1, dotRect.y1);
+		surface()->DrawFilledRect(iCenterX, iCenterY, iCenterX + 1, iCenterY + 1);
 	}
 #endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)
