@@ -608,8 +608,11 @@ bool CNEOBaseCombatWeapon::ResumeReload()
 		return false;
 	}
 
-	// Defer discarding the magazine until a resume sequence is available.
-	m_iClip1 = 0;
+	// Discard the magazine only when resuming after unload.
+	if (m_nReloadPhase == RELOAD_PHASE_UNLOADED)
+	{
+		m_iClip1 = 0;
+	}
 
 	// Third person uses a world model that may lack the resume sequence.
 	const int iOwnSequence = LookupSequence(pszName);
@@ -619,9 +622,9 @@ bool CNEOBaseCombatWeapon::ResumeReload()
 	}
 	SendViewModelAnim(iSequence);
 
-	ToHL2MPPlayer(GetOwner())->DoAnimationEvent(PLAYERANIMEVENT_RELOAD, CHL2MPPlayerAnimState::RELOAD_EVENT_RESUMED);
-
 	const float flDuration = pVM->SequenceDuration(iSequence);
+	ToHL2MPPlayer(GetOwner())->DoAnimationEvent(PLAYERANIMEVENT_RELOAD,
+		CHL2MPPlayerAnimState::PackReloadGestureData(RELOAD_GESTURE_KEEP_END, flDuration));
 
 	const float flEnd = gpGlobals->curtime + flDuration;
 	GetOwner()->SetNextAttack(flEnd);
@@ -701,6 +704,7 @@ void CNEOBaseCombatWeapon::FinishReload(void)
 	}
 	m_flReloadReadyTime = 0.0f;
 
+	// A loaded magazine can still have a resume sequence.
 	if (IsReloadPhaseSystemEnabled())
 	{
 		m_nReloadPhase = Max(static_cast<ReloadPhase_t>(m_nReloadPhase.Get()), RELOAD_PHASE_LOADED);
