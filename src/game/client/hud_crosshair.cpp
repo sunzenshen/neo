@@ -630,8 +630,7 @@ void CHudCrosshair::Paint( void )
 		iX = RoundFloatToInt(vecAim.x);
 		iY = RoundFloatToInt(vecAim.y);
 	}
-
-#endif
+#endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)
 	{
 		m_pCrosshair->DrawSelfCropped (
@@ -737,8 +736,7 @@ void CHudCrosshair::Paint( void )
 		surface()->DrawFilledRect(-iStartCenter + iCenterX, -iStartCenter + iCenterY,
 			iEndCenter + iCenterX, iEndCenter + iCenterY);
 	}
-
-#endif
+#endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)
 	{
 		int screenWidth, screenHeight;

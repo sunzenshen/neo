@@ -1715,11 +1715,13 @@ void CBasePlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& f
 
 	CalcViewRoll( eyeAngles );
 
-	// On the NEO client, weapon kick moves the aim and the crosshair shows it.
-#if !(defined(NEO) && defined(CLIENT_DLL))
+#if defined NEO && defined CLIENT_DLL
+	// The crosshair shows the kick instead, but it cannot show roll
+	eyeAngles[ROLL] += m_Local.m_vecPunchAngle[ROLL];
+#else
 	// Apply punch angle
 	VectorAdd( eyeAngles, m_Local.m_vecPunchAngle, eyeAngles );
-#endif // !(NEO && CLIENT_DLL)
+#endif // NEO && CLIENT_DLL
 
 #if defined( CLIENT_DLL )
 	if ( !prediction->InPrediction() )
