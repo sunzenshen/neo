@@ -540,8 +540,12 @@ bool CNEOBotPathReservationSystem::IsAreaNpcTurretHazard(int navAreaID, const CN
     return m_HazardAreas[teamID][index].npcTurretExpireTime > gpGlobals->curtime;
 }
 
+// How long the areas in a seen detpack's blast radius stay blocked after the last sighting
+static constexpr float DETPACK_HAZARD_DURATION = 15.0f;
+
 //-------------------------------------------------------------------------------------------------
-float CNEOBotPathReservationSystem::GetAreaHazardousTime(int navAreaID, const CNEOBot *me) const
+// With a position, a detpack counts only within its blast radius of where the team saw it, not on every area that blast touches
+float CNEOBotPathReservationSystem::GetAreaHazardousTime(int navAreaID, const CNEOBot *me, const Vector *pPosition) const
 {
     if (!neo_bot_path_reservation_avoid_penalty_enable.GetBool())
     {
@@ -560,12 +564,25 @@ float CNEOBotPathReservationSystem::GetAreaHazardousTime(int navAreaID, const CN
 		return 0.0f;
 	}
 
+	if (pPosition)
+	{
+		for (const DetpackMark_t &mark : m_DetpackMarks[teamID])
+		{
+			const float detpackTimeLeft = mark.flMarkTime + DETPACK_HAZARD_DURATION - gpGlobals->curtime;
+			if (detpackTimeLeft > 0 && pPosition->DistToSqr(mark.vecSeenPosition) <= Square(NEO_DETPACK_DAMAGE_RADIUS))
+			{
+				return detpackTimeLeft;
+			}
+		}
+	}
+
 	int index = m_HazardAreas[teamID].Find(navAreaID);
 	if (m_HazardAreas[teamID].IsValidIndex(index))
 	{
 		const HazardInfo &h = m_HazardAreas[teamID][index];
 
-		auto hazardTimeLeft = h.hazardExpireTime - gpGlobals->curtime;
+		const float detpackExpireTime = pPosition ? 0.0f : h.detpackExpireTime;
+		auto hazardTimeLeft = Max(h.hazardExpireTime, detpackExpireTime) - gpGlobals->curtime;
 		if (hazardTimeLeft > 0)
 		{
 	        // All bots avoid explosive hazards
@@ -598,6 +615,11 @@ bool CNEOBotPathReservationSystem::IsAreaHazardous(int navAreaID, const CNEOBot 
    return GetAreaHazardousTime(navAreaID, me) > 0;
 }
 
+bool CNEOBotPathReservationSystem::IsBotInHazard(int navAreaID, const CNEOBot *me) const
+{
+	return me && GetAreaHazardousTime(navAreaID, me, &me->GetAbsOrigin()) > 0;
+}
+
 //-------------------------------------------------------------------------------------------------
 // Unlike IsAreaHazardous, smoke and the turret's sightline do not count: only marks that can kill, such as a frag grenade's blast area
 bool CNEOBotPathReservationSystem::IsAreaDeadlyHazard(int navAreaID, const CNEOBot *me) const
@@ -624,13 +646,12 @@ bool CNEOBotPathReservationSystem::IsAreaDeadlyHazard(int navAreaID, const CNEOB
 		return false;
 	}
 
-	return m_HazardAreas[teamID][index].hazardExpireTime > gpGlobals->curtime;
+	const HazardInfo &h = m_HazardAreas[teamID][index];
+	return Max(h.hazardExpireTime, h.detpackExpireTime) > gpGlobals->curtime;
 }
 
 // How often the server looks for any deployed detpack, so bots skip the sight check when there is none
 static constexpr float DETPACK_SCAN_INTERVAL = 0.5f;
-// How long the areas in a seen detpack's blast radius stay blocked after the last sighting
-static constexpr float DETPACK_HAZARD_DURATION = 15.0f;
 // and how long a team waits before refreshing that mark, so many bots seeing one detpack mark it once
 static constexpr float DETPACK_REMARK_INTERVAL = 5.0f;
 // The area search reaches this far past the blast,
@@ -820,23 +841,24 @@ bool CNEOBotPathReservationSystem::MarkDetpackBlast( CBaseEntity *pDetpack, int 
 
 	pMark->flMarkTime = gpGlobals->curtime;
 
-	const Vector &vecBlast = pDetpack->GetAbsOrigin();
+	pMark->vecSeenPosition = pDetpack->GetAbsOrigin();
+	const Vector &vecBlast = pMark->vecSeenPosition;
 	CNEOFunctorMarkDetpackHazard mark( vecBlast, gpGlobals->curtime + DETPACK_HAZARD_DURATION, teamID );
 	TheNavMesh->ForAllAreasInRadius( mark, vecBlast, NEO_DETPACK_DAMAGE_RADIUS + DETPACK_AREA_SEARCH_MARGIN );
 	return bFirstMark;
 }
 
 //-------------------------------------------------------------------------------------------------
-// A detpack mark is also a general deadly hazard, so default routes, cover searches and the hazard escape see it
+// A detpack mark also counts as a deadly hazard, so default routes, cover searches and the hazard escape see it
 void CNEOBotPathReservationSystem::AddDetpackHazard( int navAreaID, float expireTime, int teamID )
 {
-	AddDeadlyHazard( navAreaID, expireTime, teamID );
-
-	const int index = m_HazardAreas[teamID].Find( navAreaID );
-	if ( m_HazardAreas[teamID].IsValidIndex( index ) )
+	int index = m_HazardAreas[teamID].Find( navAreaID );
+	if ( !m_HazardAreas[teamID].IsValidIndex( index ) )
 	{
-		m_HazardAreas[teamID][index].detpackExpireTime = expireTime;
+		index = m_HazardAreas[teamID].Insert( navAreaID, HazardInfo{} );
 	}
+
+	m_HazardAreas[teamID][index].detpackExpireTime = expireTime;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -874,7 +896,6 @@ void CNEOBotPathReservationSystem::ClearDetpackMarks()
 			if ( h.detpackExpireTime > gpGlobals->curtime )
 			{
 				h.detpackExpireTime = 0.0f;
-				h.hazardExpireTime = 0.0f;
 			}
 		}
 	}
