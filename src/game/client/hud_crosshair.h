@@ -54,6 +54,9 @@ public:
 
 	// any UI element that wants to be at the aim point can use this to figure out where to draw
 	static void	GetDrawPosition ( float *pX, float *pY, bool *pbBehindCamera, QAngle angleCrosshairOffset = vec3_angle );
+#ifdef NEO
+	static bool IsTrueAimDrawn();
+#endif
 protected:
 	virtual void	ApplySchemeSettings( vgui::IScheme *scheme );
 	virtual void	Paint();
@@ -71,6 +74,8 @@ protected:
 	int m_iTexXHId[CROSSHAIR_STYLE__TOTAL] = {};
 	int m_iTexIFFId = 0;
 	int m_iHalfScreenWidth = 0;
+
+	static inline int s_iTrueAimFrame = -2;
 #endif
 
 	CPanelAnimationVar( bool, m_bHideCrosshair, "never_draw", "false" );

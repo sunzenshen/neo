@@ -29,6 +29,8 @@
 #endif // PORTAL
 
 #ifdef NEO
+#include "iviewrender.h"
+#include "view_shared.h"
 #include "weapon_neobasecombatweapon.h"
 #include "weapon_srs.h"
 #include "neo_gamerules.h"
@@ -66,6 +68,9 @@ void CVGlobal_NeoClCrosshair(IConVar *var, [[maybe_unused]] const char *pOldStri
 
 ConVar cl_neo_crosshair_scope_inaccuracy("cl_neo_crosshair_scope_inaccuracy", "1", FCVAR_ARCHIVE, "Show the player's inaccuracy when scoped", true, 0, true, 1);
 ConVar cl_neo_crosshair_friendly_fire_warning("cl_neo_crosshair_friendly_fire_warning", "1", FCVAR_ARCHIVE, "Replace crosshair with friendly fire warning where applicable", true, 0, true, 1);
+ConVar cl_neo_crosshair_true_aim_dot("cl_neo_crosshair_true_aim_dot", "1", FCVAR_ARCHIVE,
+	"Draw a dot where the next shot goes; when off, the view shows the weapon kick",
+	true, 0, true, 1);
 #endif
 
 CHudCrosshair::CHudCrosshair( const char *pElementName ) :
@@ -371,6 +376,42 @@ ConVar cl_neo_scope_restrict_to_rectangle("cl_neo_scope_restrict_to_rectangle", 
 
 #ifdef NEO
 
+static constexpr float TRUE_AIM_DOT_MIN_KICK = 0.05f; // degrees
+static constexpr int TRUE_AIM_DOT_HALF_SIZE = 1;
+
+static bool GetTrueAimPosition(C_NEO_Player *pPlayer, const Vector2D &vecCenter, Vector2D &vecPosition)
+{
+	const CViewSetup &viewSetup = *view->GetViewSetup();
+	Vector vecAim;
+	AngleVectors(viewSetup.angles + pPlayer->GetPunchAngle(), &vecAim);
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors(viewSetup.angles, &vecForward, &vecRight, &vecUp);
+	const float flDepth = DotProduct(vecAim, vecForward);
+	if (flDepth <= 0.0f)
+	{
+		return false;
+	}
+
+	// The render FOV already includes zoom and horizontal aspect scaling.
+	const float flHalfWidth = flDepth * tanf(DEG2RAD(viewSetup.fov * 0.5f));
+	const float flScreenX = DotProduct(vecAim, vecRight) / flHalfWidth;
+	const float flScreenY = DotProduct(vecAim, vecUp) * viewSetup.m_flAspectRatio / flHalfWidth;
+	if (fabsf(flScreenX) > 1.0f || fabsf(flScreenY) > 1.0f)
+	{
+		return false;
+	}
+
+	vecPosition.Init(vecCenter.x * (1.0f + flScreenX), vecCenter.y * (1.0f - flScreenY));
+	return true;
+}
+
+bool CHudCrosshair::IsTrueAimDrawn()
+{
+	// The view is set up before the HUD paints, so it follows the previous frame's dot
+	return gpGlobals->framecount - s_iTrueAimFrame <= 1;
+}
+
 void CHudCrosshair::resetPlayersCrosshair()
 {
 	V_memset(m_szLocalStrPlayerCrosshair, 0, sizeof(m_szLocalStrPlayerCrosshair));
@@ -544,6 +585,9 @@ void CHudCrosshair::Paint( void )
 	}
 
 	bool bHideCrosshair = (NEORules() && NEORules()->GetHiddenHudElements() & NEO_HUD_ELEMENT_CROSSHAIR);
+#ifdef NEO
+	const bool bHideTrueAim = bHideCrosshair;
+#endif // NEO
 
 	ENeoCrosshairWep eNeoXHairWep = CROSSHAIR_WEP_DEFAULT;
 	if (pWeapon)
@@ -579,6 +623,25 @@ void CHudCrosshair::Paint( void )
 		showFriendlyFireCrosshair = IsPlayerIndex(iffTrace.GetEntityIndex()) && iffTrace.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber();
 	}
 
+#ifdef NEO
+	// Scoped weapons have no view kick
+	const bool bTrueAim = cl_neo_crosshair_true_aim_dot.GetBool() &&
+		!(bIsScopedWep && pPlayer->m_bInAim) && !bHideTrueAim &&
+		pPlayer->IsLocalPlayer() && pPlayer->IsAlive() &&
+		C_BasePlayer::LocalPlayerInFirstPersonView() && !UseVR();
+	bool bShowTrueAim = false;
+	Vector2D vecTrueAim(0.0f, 0.0f);
+	if (bTrueAim)
+	{
+		int screenWidth, screenHeight;
+		GetHudSize(screenWidth, screenHeight);
+		const Vector2D vecCenter(screenWidth * 0.5f, screenHeight * 0.5f);
+		vecTrueAim = vecCenter;
+
+		// Without the dot last frame, this frame's view already shows the kick
+		bShowTrueAim = !IsTrueAimDrawn() || GetTrueAimPosition(pPlayer, vecCenter, vecTrueAim);
+	}
+#endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)
 	{
 		m_pCrosshair->DrawSelfCropped (
@@ -657,6 +720,23 @@ void CHudCrosshair::Paint( void )
 		}
 	}
 
+#ifdef NEO
+	if (bShowTrueAim)
+	{
+		s_iTrueAimFrame = gpGlobals->framecount;
+
+		// The dot shows only while weapon kick moves the aim
+		const QAngle &angPunch = pPlayer->GetPunchAngle();
+		if (Vector2D(angPunch.x, angPunch.y).Length() >= TRUE_AIM_DOT_MIN_KICK)
+		{
+			const int iDotX = RoundFloatToInt(vecTrueAim.x);
+			const int iDotY = RoundFloatToInt(vecTrueAim.y);
+			surface()->DrawSetColor(crh->color);
+			surface()->DrawFilledRect(iDotX - TRUE_AIM_DOT_HALF_SIZE, iDotY - TRUE_AIM_DOT_HALF_SIZE,
+				iDotX + TRUE_AIM_DOT_HALF_SIZE + 1, iDotY + TRUE_AIM_DOT_HALF_SIZE + 1);
+		}
+	}
+#endif // NEO
 	if (bIsScopedWep && pPlayer->m_bInAim)
 	{
 		int screenWidth, screenHeight;

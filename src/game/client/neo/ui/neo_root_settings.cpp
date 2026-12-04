@@ -675,6 +675,7 @@ void NeoSettingsRestore(NeoSettings *ns, const NeoSettings::Keys::Flags flagsKey
 			ResetCrosshairToDefault(&pCrosshair->info, &pCrosshair->aeHipfireOpts);
 		}
 		pCrosshair->bEnabled = cvr->crosshair.GetBool();
+		pCrosshair->bTrueAimDot = cvr->cl_neo_crosshair_true_aim_dot.GetBool();
 		pCrosshair->bPreviewDynamicAccuracy = false;
 		pCrosshair->eClipboardInfo = XHAIREXPORTNOTIFY_NONE;
 		pCrosshair->bNetworkCrosshair = cvr->cl_neo_crosshair_network.GetBool();
@@ -946,6 +947,7 @@ void NeoSettingsSave(const NeoSettings *ns)
 		char szSequence[NEO_XHAIR_SEQMAX];
 		ExportCrosshair(const_cast<CrosshairInfo *>(&pCrosshair->info), szSequence);
 		cvr->crosshair.SetValue(pCrosshair->bEnabled);
+		cvr->cl_neo_crosshair_true_aim_dot.SetValue(pCrosshair->bTrueAimDot);
 		cvr->cl_neo_crosshair.SetValue(szSequence);
 		cvr->cl_neo_crosshair_network.SetValue(pCrosshair->bNetworkCrosshair);
 		cvr->cl_neo_crosshair_scope_inaccuracy.SetValue(pCrosshair->bInaccuracyInScope);
@@ -1384,23 +1386,29 @@ void NeoSettings_Video(NeoSettings *ns)
 void NeoSettings_Crosshair(NeoSettings *ns)
 {
 	static constexpr int IENABLE_ROWS = 1;
+	static constexpr int ITRUEAIMDOT_ROWS = 1;
 	static constexpr int IVIEW_ROWS = 5;
 	static constexpr int IMISC_ROWS = 4;
 	NeoSettings::Crosshair *pCrosshair = &ns->crosshair;
+	const int iEnableRows = IENABLE_ROWS + (pCrosshair->bEnabled ? ITRUEAIMDOT_ROWS : 0);
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
-	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * IENABLE_ROWS;
+	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * iEnableRows;
 	NeoUI::BeginSection(pCrosshair->bEnabled ? NeoUI::SECTIONFLAG_NONE : NeoUI::SECTIONFLAG_DEFAULTFOCUS);
 	{
 		NeoUI::SetPerRowLayout(2, NeoUI::ROWLAYOUT_TWOSPLIT);
 		NeoUI::RingBoxBool(L"Crosshair", &pCrosshair->bEnabled);
+		if (pCrosshair->bEnabled)
+		{
+			NeoUI::RingBoxBool(L"True aim dot", &pCrosshair->bTrueAimDot);
+		}
 	}
 	NeoUI::EndSection();
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
 	if (!pCrosshair->bEnabled)
 	{
-		g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * (g_iRowsInScreen - IENABLE_ROWS);
+		g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * (g_iRowsInScreen - iEnableRows);
 		NeoUI::BeginSection();
 		NeoUI::EndSection();
 		return;
@@ -1547,7 +1555,7 @@ void NeoSettings_Crosshair(NeoSettings *ns)
 	NeoUI::EndSection();
 
 	g_uiCtx.dPanel.y += g_uiCtx.dPanel.tall;
-	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * (g_iRowsInScreen - IENABLE_ROWS - IVIEW_ROWS - IMISC_ROWS - 1);
+	g_uiCtx.dPanel.tall = g_uiCtx.layout.iRowTall * (g_iRowsInScreen - iEnableRows - IVIEW_ROWS - IMISC_ROWS - 1);
 	NeoUI::BeginSection(NeoUI::SECTIONFLAG_DEFAULTFOCUS);
 	{
 		NeoUI::SetPerRowLayout(2, NeoUI::ROWLAYOUT_TWOSPLIT);

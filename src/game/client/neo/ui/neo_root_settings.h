@@ -178,6 +178,7 @@ struct NeoSettings
 		CrosshairInfo info;
 		XHairExportNotify eClipboardInfo;
 		bool bEnabled;
+		bool bTrueAimDot;
 		bool bNetworkCrosshair;
 		bool bInaccuracyInScope;
 		bool bFriendlyFireWarning;
@@ -350,6 +351,7 @@ struct NeoSettings
 		CONVARREF_DEF(cl_neo_crosshair_network);
 		CONVARREF_DEF(cl_neo_crosshair_scope_inaccuracy);
 		CONVARREF_DEF(cl_neo_crosshair_friendly_fire_warning);
+		CONVARREF_DEF(cl_neo_crosshair_true_aim_dot);
 		CONVARREF_DEF(crosshair);
 
 		// Friendly Markers
