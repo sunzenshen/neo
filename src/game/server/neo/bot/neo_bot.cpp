@@ -655,6 +655,7 @@ void CNEOBot::Spawn()
 
 	BaseClass::Spawn();
 
+	m_nRetreatTick = INVALID_RETREAT_TICK;
 	m_spawnArea = NULL;
 	m_suppressiveFire.Reset();
 	m_justLostPointTimer.Invalidate();
@@ -2991,6 +2992,42 @@ bool CNEOBot::PrefersLongRange(CNEOBaseCombatWeapon* pWeapon)
 bool CNEOBot::IsFiring() const
 {
 	return m_nButtons & IN_ATTACK || m_afButtonPressed & IN_ATTACK || m_afButtonLast & IN_ATTACK;
+}
+
+bool CNEOBot::ShouldHoldSprint() const
+{
+	if (IsRetreating() || IsBotOnLadder())
+	{
+		return false;
+	}
+
+	auto *pWeapon = static_cast<CNEOBaseCombatWeapon *>(GetActiveWeapon());
+	if (!pWeapon || !(pWeapon->GetNeoWepBits() & NEO_WEP_FIREARM) || pWeapon->Clip1() <= 0 || pWeapon->m_bInReload)
+	{
+		return false;
+	}
+
+	if (IsCarryingGhost())
+	{
+		return false;
+	}
+
+	const CKnownEntity *pThreat = GetVisionInterface()->GetPrimaryKnownThreat();
+	const CBaseEntity *pEnemy = pThreat ? pThreat->GetEntity() : nullptr;
+	return pEnemy && pEnemy->IsPlayer();
+}
+
+void CNEOBot::MarkRetreating()
+{
+	m_nRetreatTick = gpGlobals->tickcount;
+}
+
+bool CNEOBot::IsRetreating() const
+{
+	constexpr float RETREAT_STAMP_DURATION = 0.25f;
+	const int nCurrentTick = gpGlobals->tickcount;
+	return m_nRetreatTick != INVALID_RETREAT_TICK && nCurrentTick >= m_nRetreatTick &&
+		nCurrentTick - m_nRetreatTick <= TIME_TO_TICKS(RETREAT_STAMP_DURATION);
 }
 
 NeoClass CNEOBot::ChooseRandomClass() const

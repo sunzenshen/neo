@@ -85,6 +85,7 @@ CNavArea *CNEOBotRetreatFromHazardArea::FindSafeArea(CNEOBot *me)
 
 ActionResult<CNEOBot> CNEOBotRetreatFromHazardArea::OnStart(CNEOBot *me, Action<CNEOBot> *priorAction)
 {
+    me->MarkRetreating();
     m_safeArea = FindSafeArea(me);
 
     if (!m_safeArea)
@@ -100,6 +101,7 @@ ActionResult<CNEOBot> CNEOBotRetreatFromHazardArea::OnStart(CNEOBot *me, Action<
 
 ActionResult<CNEOBot> CNEOBotRetreatFromHazardArea::Update(CNEOBot *me, float interval)
 {
+    me->MarkRetreating();
     CBaseEntity *dangerousGrenade = CNEOBotRetreatFromGrenade::FindDangerousGrenade(me);
     if (dangerousGrenade)
     {
