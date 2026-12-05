@@ -232,6 +232,7 @@ CNavArea *CNEOBotRetreatToCover::FindCoverArea( CNEOBot *me )
 //---------------------------------------------------------------------------------------------
 ActionResult< CNEOBot >	CNEOBotRetreatToCover::OnStart( CNEOBot *me, Action< CNEOBot > *priorAction )
 {
+	me->MarkRetreating();
 	m_path.SetMinLookAheadDistance( me->GetDesiredPathLookAheadRange() );
 
 	m_coverArea = FindCoverArea( me );
@@ -253,6 +254,7 @@ ActionResult< CNEOBot >	CNEOBotRetreatToCover::OnStart( CNEOBot *me, Action< CNE
 //---------------------------------------------------------------------------------------------
 ActionResult< CNEOBot >	CNEOBotRetreatToCover::Update( CNEOBot *me, float interval )
 {
+	me->MarkRetreating();
 	if ( m_grenadeCheckTimer.IsElapsed() )
 	{
 		m_grenadeCheckTimer.Start( 0.2f );

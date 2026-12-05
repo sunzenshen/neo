@@ -882,13 +882,8 @@ void PlayerLocomotion::Approach( const Vector &pos, float goalWeight )
 
 #ifdef NEO
 	CNEOBot* me = (CNEOBot*)GetBot()->GetEntity();
-	if ( me->m_nButtons & IN_WALK )
+	if ( !( me->m_nButtons & IN_WALK ) && IsRunning() && !me->IsFiring() && !me->ShouldHoldSprint() )
 	{
-		// If walk key was activated this tick, stop pressing run button.
-	}
-	else if ( IsRunning() && !me->IsFiring() )
-	{
-		// Stop sprinting if a bot is trying to fire their weapon at an enemy
 		playerButtons->PressRunButton();
 	}
 #else

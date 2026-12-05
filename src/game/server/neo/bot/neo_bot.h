@@ -462,6 +462,9 @@ public:
 	static unsigned int LineOfFireMask(const LineOfFireFlags flags);
 
 	bool IsFiring() const;
+	bool ShouldHoldSprint() const;
+	void MarkRetreating();
+	bool IsRetreating() const;
 	bool m_bOnTarget = false;
 	QueryResultType m_qPrevShouldAim = ANSWER_NO;
 	float m_flLastShouldAimTime = 0.0f;
@@ -563,6 +566,9 @@ private:
 	CountdownTimer m_autoJumpTimer;
 
 	int m_nPlainJumpTick = -1;
+
+	static constexpr int INVALID_RETREAT_TICK = -1;
+	int m_nRetreatTick = INVALID_RETREAT_TICK;
 
 	float m_flPhyscannonPickupTime = 0.0f;
 

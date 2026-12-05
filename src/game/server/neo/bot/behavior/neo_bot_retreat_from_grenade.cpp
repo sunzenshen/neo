@@ -319,6 +319,7 @@ CNavArea *CNEOBotRetreatFromGrenade::FindCoverArea( CNEOBot *me )
 //---------------------------------------------------------------------------------------------
 ActionResult< CNEOBot >	CNEOBotRetreatFromGrenade::OnStart( CNEOBot *me, Action< CNEOBot > *priorAction )
 {
+	me->MarkRetreating();
 	m_path.SetMinLookAheadDistance( me->GetDesiredPathLookAheadRange() );
 
 	if ( !m_grenade )
@@ -361,6 +362,7 @@ ActionResult< CNEOBot >	CNEOBotRetreatFromGrenade::OnStart( CNEOBot *me, Action<
 //---------------------------------------------------------------------------------------------
 ActionResult< CNEOBot >	CNEOBotRetreatFromGrenade::Update( CNEOBot *me, float interval )
 {
+	me->MarkRetreating();
 	// Sometimes grenades can be in a bad limbo state, so force exit eventually
 	if ( m_expiryTimer.IsElapsed() )
 	{
