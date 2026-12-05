@@ -940,6 +940,12 @@ void CNEOBotMainAction::FireWeaponAtEnemy( CNEOBot *me )
 		return;
 	}
 
+	constexpr float SUPPORT_REACTION_DELAY = 0.6f;
+	if (me->GetClass() == NEO_CLASS_SUPPORT && threat->IsVisibleInFOVNow() && threat->GetTimeSinceBecameVisible() < SUPPORT_REACTION_DELAY)
+	{
+		return;
+	}
+
 	CNEOBot::LineOfFireFlags lofFlags = CNEOBot::LINE_OF_FIRE_FLAGS_DEFAULT;
 	auto *neoThreat = ToNEOPlayer(threat->GetEntity());
 
