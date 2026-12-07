@@ -394,6 +394,11 @@ private:
 	CNEO_Player_FogCacheEntry* GetSightCacheEntry(CNEO_Player* target) const;
 	bool NoticeByBump(CNEO_Player* target, CNEO_Player_FogCacheEntry& cacheEntry) const;
 
+	bool IsFarFromSpawnForLoadout() const;
+	// Where this life started, for the loadout change distance limit
+	Vector m_vecSpawnOrigin;
+	bool m_bLeftSpawnArea;
+
 private:
 	CNEO_Player(const CNEO_Player&);
 
