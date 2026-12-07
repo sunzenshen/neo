@@ -477,6 +477,8 @@ public:
 	bool m_bRespawnCopyCorpse = false;
 
 	CNEOBotSuppressiveFire *GetSuppressiveFire( void ) { return &m_suppressiveFire; }
+	void StartGrenadeThrowCooldown( float duration );
+	bool IsOnGrenadeThrowCooldown() const;
 
 	void SetDonatedWeapon(CBaseCombatWeapon* pWeapon);
 	bool IsKeepingOffDonatedWeapon(const CBaseEntity* pWeapon) const;
@@ -492,6 +494,7 @@ private:
 	CountdownTimer m_visionCheckTimer;
 	CountdownTimer m_visionHoldTimer;
 	CountdownTimer m_smokeThermalTimer;
+	CountdownTimer m_grenadeThrowCooldownTimer;
 
 	CNEOBotSuppressiveFire m_suppressiveFire;
 
