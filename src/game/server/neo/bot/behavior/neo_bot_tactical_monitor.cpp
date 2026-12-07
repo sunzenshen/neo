@@ -517,7 +517,7 @@ ActionResult< CNEOBot >	CNEOBotTacticalMonitor::Update( CNEOBot *me, float inter
 			CNavArea *myArea = me->GetLastKnownArea();
 			if ( myArea )
 			{
-				if ( CNEOBotPathReservations()->IsAreaHazardous( myArea->GetID(), me ) )
+				if ( CNEOBotPathReservations()->IsBotInHazard( myArea->GetID(), me ) )
 				{
 					return SuspendFor( new CNEOBotRetreatFromHazardArea( ), "Avoiding hazard area" );
 				}
